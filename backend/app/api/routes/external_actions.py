@@ -3,10 +3,10 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, JsonValue
 from sqlalchemy.orm import Session
 
-from app.agents.execution import adapters, outbox
+from app.agents.execution import adapters, outbox, registry
 from app.api.routes.workflows import limit_mutation
 from app.core.security import get_current_user_id
 from app.db.session import get_db
@@ -26,6 +26,15 @@ class ActionPreview(BaseModel):
     duration_minutes: int = Field(ge=5, le=120)
 
 
+class ToolPreview(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    request_id: UUID
+    goal_id: int = Field(gt=0, le=2_147_483_647)
+    tool: str = Field(pattern=r"^[a-z][a-z0-9_.]{1,39}$")
+    arguments: dict[str, JsonValue]
+    workflow_run_id: UUID | None = None
+
+
 class ActionTransition(BaseModel):
     model_config = ConfigDict(extra="forbid")
     operation: Literal["confirm", "pause", "resume", "revoke", "dispatch", "reconcile"]
@@ -35,14 +44,15 @@ class ActionTransition(BaseModel):
 
 
 def _view(row):
+    tool = registry.TOOLS.get(row.operation) if row.provider == registry.PROVIDER else None
     return {
         "id": row.id, "goal_id": row.goal_id, "provider": row.provider, "operation": row.operation,
         "payload": row.payload, "state": row.state, "consent": row.consent, "revision": row.revision,
         "attempts": row.attempts, "due_at": outbox._utc(row.due_at),
         "expires_at": outbox._utc(row.expires_at), "fingerprint": row.fingerprint,
-        "adapter_available": adapters.get_adapter(row.provider, row.operation) is not None,
-        "consent_version": adapters.CONSENT_VERSION, "receipt": row.receipt, "audit": row.audit,
-        "effect": "Create one synthetic calendar hold for this goal after confirmation and dispatch.",
+        "adapter_available": outbox.available(row.provider, row.operation),
+        "consent_version": outbox.required_consent_version(row), "receipt": row.receipt, "audit": row.audit,
+        "effect": tool.description if tool else "Create one synthetic calendar hold for this goal after confirmation and dispatch.",
     }
 
 
@@ -64,10 +74,34 @@ def preview(body: ActionPreview, user_id: int = Depends(get_current_user_id), db
 
 
 @router.get("")
-def list_actions(user_id: int = Depends(get_current_user_id), db: Session = Depends(get_db)):
-    rows = db.scalars(select(ExternalAction).where(ExternalAction.user_id == user_id)
-                      .order_by(ExternalAction.expires_at.desc(), ExternalAction.id).limit(20))
+def list_actions(workflow_run_id: UUID | None = None, user_id: int = Depends(get_current_user_id),
+                 db: Session = Depends(get_db)):
+    query = select(ExternalAction).where(ExternalAction.user_id == user_id)
+    if workflow_run_id:
+        run_id = str(workflow_run_id)
+        try:
+            outbox.tool_workflow(db, user_id, run_id)
+        except LookupError:
+            raise HTTPException(404, "Workflow not found.") from None
+        query = query.where(ExternalAction.payload["workflow_run_id"].as_string() == run_id)
+    rows = db.scalars(query.order_by(ExternalAction.expires_at.desc(), ExternalAction.id).limit(20))
     return [_view(row) for row in rows]
+
+
+@router.get("/tools")
+def list_tools(_user_id: int = Depends(get_current_user_id)):
+    from app.workflows.tool_plan import capability_catalog
+    catalog = capability_catalog()
+    return [{**tool.metadata(), "workflow_eligible": catalog[key]["workflow_eligible"],
+             "configured": catalog[key].get("configured", True)}
+            for key, tool in registry.TOOLS.items()]
+
+
+@router.post("/tools", status_code=201, dependencies=mutations)
+def preview_tool(body: ToolPreview, user_id: int = Depends(get_current_user_id), db: Session = Depends(get_db)):
+    return _handle(lambda: outbox.preview_tool(db, user_id, str(body.request_id), body.goal_id,
+                                                 body.tool, body.arguments,
+                                                 str(body.workflow_run_id) if body.workflow_run_id else None))
 
 
 @router.get("/{action_id}")
@@ -96,4 +130,4 @@ def verify(action_id: UUID, user_id: int = Depends(get_current_user_id), db: Ses
         row = outbox.owned(db, user_id, str(action_id))
     except LookupError:
         raise HTTPException(404, "External action not found.") from None
-    return outbox.verify_provider(row)
+    return outbox.verify_provider(row, db)

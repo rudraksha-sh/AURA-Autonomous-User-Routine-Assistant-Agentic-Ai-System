@@ -394,3 +394,106 @@ The owner reported a passing database preflight and **2 passed, 0 failed, 0 skip
 - `test_bootstrap_database.py` verifies bootstrap with the non-superuser admin, authenticated migrator creation of a table and sequence, runtime insert/update/delete, and denial of runtime schema `CREATE` as reported by PostgreSQL's privilege check.
 
 The earlier writable-snapshot run reported **8 passed, 0 failed, 1 skipped**. It included the migration URL test and seven production configuration cases. The bootstrap case skipped because the disposable admin URL was absent. The final run selected only the two compatibility files and ran both cases.
+
+## Task 32 — final development release validation (2026-11-28)
+
+**PARTIAL — focused local development gates passed; the new full-stack launcher could not be booted in this environment.** Existing T27–T31 historical evidence remains unchanged. No live Google writes, remote AI calls, paid services, production deployment, commits, or pushes were performed.
+
+- Frontend: `npm run lint`, `npx tsc --noEmit`, and `npm run build` all passed. Dashboard Playwright run: `npx playwright test e2e/execution-dashboard.spec.ts` — **3 passed** against the real frontend/API/Ollama and isolated PostgreSQL. Coverage included persisted worker execution, pause/no-dispatch/resume without duplicate action IDs, cancel, approvals/revocation against a synthetic Google provider, artifact download, tool/AI/fallback status, mobile overflow, keyboard focus, and cross-tenant denial.
+- Backend affected execution/orchestration tests: PostgreSQL on verified disposable `aura_workflow_test` at loopback port 15432 — **64 passed, 0 failed, 0 skipped**; SQLite compatibility — **61 passed, 0 failed, 3 PostgreSQL-only skips**. A separately targeted real Docker sandbox test passed **1/1** using the already cached image. pytest emitted a non-fatal Windows temp-directory cleanup `PermissionError` after successful summaries.
+- Local scripts: PowerShell parser validation and `docker compose -f deploy/compose.dev.yml config --quiet` passed. `scripts/dev.ps1` preflight returned the expected fail-closed error because port 15432 was already occupied by `aura-pgvector-test-15432`, which is not owned by the launcher; it left the container untouched. Therefore full startup ordering/health checks were not observed end-to-end in this run.
+- Migration/dependencies: no database migrations, Python/Node package changes, or model downloads were introduced in Task 32.
+- Security hygiene: launcher pins application child processes to its loopback-only `aura_dev` disposable database and refuses foreign occupied ports; Google writes remain false; AI is constrained to loopback Ollama; missing sandbox image remains fail-closed. No credential material is documented as a production secret.
+
+The release is suitable for a guided local B.Tech/portfolio demonstration with the documented prerequisites. It is not a production-readiness claim. See `docs/DEMO_GUIDE.md`, `docs/CAPABILITY_MATRIX.md`, `docs/EXECUTION_DASHBOARD.md`, and `scripts/dev.ps1` for reproducible instructions and per-capability status.
+
+## Task 32 final launcher closure — 2026-11-28
+
+**PASS for the local development release launcher.** Started with `scripts/dev.ps1 -DatabasePort 15433 -OllamaUrl http://127.0.0.1:11435`; its isolated Compose project/container/volume did not reuse the existing disposable test database on port 15432. SQL identity, pgvector 0.8.7 and Alembic head `f6b14d802c31` were confirmed. API `/readyz`, worker `/readyz`, Ollama `qwen2.5:1.5b`, and dashboard route `/planner/execution` were available. A live Ollama-generated paraphrased goal (5,097 ms; fallback false) produced four approved local tool actions; persisted workflow status completed, all four verification steps passed, and the verified downloaded Markdown report contained `Count: 4` and `Average: 5.0`.
+
+` scripts/dev.ps1 -Stop` stopped only the launcher-recorded API, worker and Next.js process trees and the container labeled `task32-development`; its named volume was retained. Post-shutdown checks confirmed the 15433 and AURA API/worker/frontend listeners were gone while the original 15432 disposable PostgreSQL and pre-existing Ollama on 11435 remained available. Main database port 5433 was not accessed. No live external writes occurred. This closes the prior launcher-startup blocker for local development; production remains out of scope.
+
+Exact startup commands:
+
+```powershell
+.\scripts\dev.ps1 -Setup -DatabasePort 15433 -OllamaUrl http://127.0.0.1:11435
+.\scripts\dev.ps1 -DatabasePort 15433 -OllamaUrl http://127.0.0.1:11435
+.\scripts\dev.ps1 -Stop
+```
+
+
+## Unified goal lifecycle integration - 2026-11-28
+
+The goal form now queues an idempotent, goal-linked planning request in the existing workflow/outbox system. The goal detail page embeds persisted tasks and the associated execution dashboard. No second execution prompt is required. Plan approval remains explicit; the worker schedules authorized actions, respects future `due_at`, and projects independently verified outcomes to task/goal state. Human tasks remain pending until user completion.
+
+- Backend: `tests/workflows/test_local_tool_planning.py` and `tests/workflows/test_goal_workflow.py` on identity-verified disposable PostgreSQL `aura_workflow_test` / `aura_test`, loopback port `15432`, with `public` pgvector: **27 passed**. Coverage includes the stated CSV planning failure, bounded deterministic fallback, queue/duplicate recovery, detail-page workflow association, mixed human/tool task persistence, and future-scheduled actions staying queued.
+- Actual frontend-to-worker demonstration: `npm run test:e2e -- --grep "goal creation starts the linked lifecycle"`: **1 passed** in 23.6 seconds. Browser submitted the goal once from `/goals`; local Ollama `qwen2.5:1.5b` planned four registered steps with `fallback=false`; approval on the goal detail page initiated execution; persisted workflow and tasks reached verified completion; the Markdown artifact preview showed count `4` and average `5.0`.
+- Frontend checks: `npm run lint`, `npx tsc --noEmit`, and `npm run build` passed. `git diff --check` and Python `compileall` passed.
+- The Playwright backend used a disposable PostgreSQL test schema. No main database port `5433` access, migrations, dependency changes, live Google writes, remote AI calls, deployment, commits or pushes occurred.
+- Mixed-task persistence and future `due_at` behavior were backend validated using controlled test proposals; the actual local-model/browser demonstration covers the CSV/report flow. Google provider writes remain mock-only and retain consent/individual approval controls.
+
+### Focused goal lifecycle follow-up (2026-11-28)
+
+- `backend/.venv/Scripts/python.exe -m pytest tests/workflows/test_local_tool_planning.py -k 'mixed_goal_keeps_human_tasks_open_after_plan_approval or future_goal_workflow_stays_queued_until_its_due_time' -q`: **2 passed, 21 deselected** using isolated SQLite. Mixed goal: one AI document task plus seven scheduled human tasks remained pending. Future schedule: actions remained queued, linked task schedules and `due_at` were at/after the future start. This verifies no premature dispatch; it does not advance time or establish dispatch at due time.
+- The initial PostgreSQL 15432 attempt was rejected by PostgreSQL password authentication for `aura_test`; no configuration or credentials were changed. Isolated SQLite exposed a test assertion comparing naive and aware datetimes. The assertion now treats SQLite-naive schedule timestamps as UTC, and the two focused tests passed on rerun. Pytest printed a Windows temp cleanup PermissionError after the passing result; tests themselves passed.
+- The mixed and future cases were controlled backend TestClient proposals, not live-model browser runs. The previously recorded real `/goals` + Ollama CSV/report browser workflow remains the only actual frontend-to-worker demonstration. Reproduction prompts are in `docs/DEMO_GUIDE.md`.
+## Live goal acceptance defect corrections - 2026-11-28
+
+- Backend planner/runtime focused suite: `backend/.venv/Scripts/python.exe -m pytest tests/workflows/test_local_tool_planning.py -q --tb=short` â€” **27 passed** before the final human-offset correction. After that directly affected scheduling fix: focused mixed and future tests â€” **2 passed, 26 deselected**. Dataset parsing, no-sample default and semantic mismatch cases were included in the focused run (five selected cases passed before correcting the mixed offset; mixed and future then passed on rerun).
+- Real Playwright with `AURA_E2E_AI_PROVIDER=ollama`, loopback Ollama `127.0.0.1:11435`, backend virtualenv and isolated E2E SQLite: original goal **passed**, mixed study goal **passed** after correction, alternate negative/decimal/repeated dataset **passed**, future-scheduled goal **passed**. The future browser test observed queued actions before due and four verified actions after due. Mixed goal assertions confirmed Ollama was invoked, seven human task offsets remained pending, AI task completion and a verified artifact.
+- Frontend `npm run lint` and `npx tsc --noEmit`: **passed**. Playwright webServer performed the production build successfully before browser journeys.
+- New deterministic semantic test wrote actual workspace CSV bytes `[4,8,12]` while persisted goal input was `[2,4,6,8]`; verifier returned `failed`. Dataset parser tests cover negative values, decimals, repeats and varied lengths.
+- PostgreSQL validation could not be run: port 15432 rejected the configured test-user password. No credentials were changed. The browser E2E fixture used isolated SQLite; it exercised real local Ollama and real local tools. Port 5433 was not accessed.
+- The initial future browser attempt failed because the UI input stores minutes but the test requested a time 35 seconds ahead. The test now schedules 90 seconds ahead; rerun passed. Pytest may emit a Windows temp-directory cleanup `PermissionError` after successful SQLite runs; test results themselves are unaffected.
+
+Changed implementation paths for this correction: `backend/app/workflows/tool_contracts.py`, `backend/app/agents/planner/local_tool_planning.py`, `backend/app/agents/planner/tool_planner.py`, `backend/app/workflows/nodes.py`, `backend/app/workflows/tool_runtime.py`, `backend/app/agents/verification/agent.py`, `backend/tests/workflows/test_local_tool_planning.py`, `frontend/app/(private)/goals/[id]/page.tsx`, `frontend/components/workflows/ExecutionDashboard.tsx`, and `frontend/e2e/execution-dashboard.spec.ts`.
+Follow-up after exposing schedule timezone in the task API: the entire affected backend file now passes **28/28** in isolated SQLite. Final future-start Playwright journey passed with explicit assertion that all four persisted task schedule instants match their outbox due time, remain queued before due, and reach verified state after due. Frontend lint, TypeScript, Python compileall and `git diff --check` passed after the final code changes. The E2E runner's production build also succeeded.
+Final post-UI refinements validation: backend `test_local_tool_planning.py` **28 passed** in 16.89s (SQLite); frontend ESLint passed, `npx tsc --noEmit` passed, `npm run build` passed, Python `compileall` passed, and `git diff --check` passed. E2E full journey evidence: original CSV 1/1, mixed goal 1/1, alternate dataset 1/1, and future due-time with task/action timestamp equality 1/1. The task API timezone response fix was exercised by the future E2E. No DB migration or dependency change was made.
+## Consolidated acceptance correction evidence (2026-11-29)
+
+- Before fix: real-Ollama frontend journey completed workflow `668787ad-b281-5fa8-a489-b4a2142cde49` and all four tasks, while the goal API still returned `active` with unchanged `updated_at`.
+- After worker projection reconciliation: `npm run test:e2e -- --grep "goal creation starts the linked lifecycle"` â€” **1 passed**, real local Ollama inference, real worker/tool execution, persisted goal/task state, two distinct verified artifacts and safe download name.
+- Focused artifact ownership/download regression: `backend/.venv/Scripts/python.exe -m pytest tests/workflows/test_tool_orchestration.py::test_verified_artifact_download_and_cross_tenant_isolation -q --tb=short` â€” **1 passed** on isolated SQLite.
+- Frontend `npm run lint` and `npx tsc --noEmit` completed successfully. E2E runner built the Next.js application successfully.
+- PostgreSQL port 15432 was not used; the configured disposable credentials were previously rejected. The test suite used isolated SQLite. No live Google writes or remote AI calls were made.
+
+## AURA Glass and focused validation (2026-11-29)
+
+- Real local Ollama + actual Create Goal browser-to-worker journey: **1 passed** (Playwright, 38.4 s). It observed the global plan approval dialog, approved the plan, then confirmed four actions/tasks completed, goal completion, two verified downloadable deliverables, readable artifact filename, and the report values count 4 / average 5.0. The browser fixture used isolated SQLite; this is not PostgreSQL evidence.
+- Public showcase responsive and Axe journey: **1 passed** (Playwright, 16.4 s). Tested homepage at 1920, 1440, 1280, 1024, 820 and 390 px; About at 1440, 1024, 820 and 390 px; no horizontal overflow was detected; Axe checks passed on the tested light/dark homepage and light About views.
+- Focused artifact ownership/download test: **1 passed** on isolated SQLite.
+- Frontend lint, TypeScript and production build had passed after the UI implementation; Playwright webServer also successfully built the current Next.js app for the browser runs.
+- Screenshots: `docs/evidence/aura-home-light-1440.png`, `aura-home-light-390.png`, `aura-home-dark-1440.png`, `aura-about-light-1440.png`, `aura-about-mobile-390.png`, and `aura-approval-request.png`.
+- PostgreSQL port 15432 credentials remain rejected; no credentials were changed and port 5433 was not accessed. No live Google writes, remote AI calls or deployment were performed.
+- Not covered here: comprehensive visual review of every authenticated route/theme/viewport, all approval kinds, and broad WCAG 2.2 AA certification. Do not infer these from the focused checks above.
+
+## Authenticated workspace visual regression (2026-11-29)
+
+- The dashboard goal-intent journey passed (1/1): it opens the existing goal form, pre-fills the goal text, leaves automatic execution unchecked, and does not create a goal on its own.
+- Authenticated route visual checks passed in both themes (light 1/1, dark 1/1) across Dashboard, Goals, Goal detail, Tasks, Planner, Execution, Artifacts, Approvals, Settings/Integrations and About. The browser check covered 1280, 1024, 820 and 390 px widths and asserted route access, theme persistence and no horizontal document overflow.
+- Actual dashboard screenshots were reviewed. Removed redundant goal-completion and today-routine panels, paired deadlines and schedule panels in the same desktop grid, and removed a navigation shortcut panel duplicated by the app shell.
+- Fixed the goal-intent query-to-form handoff to avoid a synchronous state update from a React effect. `npm run lint` and `npx tsc --noEmit` pass after the changes; lint reports no warnings.
+- Evidence: `docs/evidence/workspace-homedashboard-light-1440.png`, `workspace-homedashboard-dark-1440.png`, and corresponding `-390.png` images. These are authenticated local test pages with synthetic data.
+- This focused sweep is not comprehensive approval interaction coverage, nor does it validate PostgreSQL. Existing E2E setup uses isolated SQLite; the configured disposable PostgreSQL credentials remain unavailable.
+
+## Planner fallback regression correction (2026-11-29)
+
+A focused run of the planning and workflow suites first exposed a real fallback regression: deterministic recipe matching was fed the concatenation of goal title and description. Non-objective context therefore invalidated the strict matcher. The resulting error handler also reported a dataset-input error for browser goals. The fallback now checks title and description independently, and returns a specific dataset clarification only when dataset input is actually missing. Dataset workflow-mechanics tests now pass an explicit test fixture rather than relying on implicit sample values. A CPU-budget test now configures the sandbox whose CPU cost it asserts. The corrected command `backend/.venv/Scripts/python.exe -m pytest tests/workflows/test_local_tool_planning.py tests/workflows/test_tool_orchestration.py -q --tb=short` finished **43 passed, 3 skipped** on isolated SQLite. Skips were sandbox-image dependent and PostgreSQL-only session/worker tests. PostgreSQL was not used; no connection to port 5433 occurred.
+
+### Final acceptance continuation — isolated PostgreSQL and live lifecycle checks
+
+A fresh, isolated PostgreSQL 17/pgvector environment on loopback port 15434 was used with separate test credentials and a retained disposable volume. The affected planning/orchestration tests passed **45/45 with one sandbox-image skip**; the latest planner suite passed **31/31**. The test container was stopped afterward. Existing disposable database containers and volume were preserved; port 5433 was not accessed.
+
+Real local Ollama and local execution passed the 15/25/35/45/55 report goal (Count 5, Min 15, Max 55, Average 35) and an unseen decimal/repeated dataset (-7.5, 0, 2.5, 2.5, 12.5; Count 5, Min -7.5, Max 12.5, Average 2.0). The mixed seven-day study journey retained seven pending human tasks and verified its generated document. The five-day Python journey required an explicit action approval, verified its document, kept all five human tasks pending until user completion, and then marked the goal complete. Future scheduling held actions until due and completed afterward. Two mocked-provider approval/pause/resume/cancel journeys passed.
+
+Frontend lint, TypeScript, targeted Python compile and diff checks passed; Playwright rebuilt the Next application during E2E. Remaining validation is explicitly partial: global approval queue/defer/expiry/concurrency matrix, live missing-input and semantic-mismatch recovery journeys, and comprehensive accessibility checks were not run. This remains a local academic development release, not production readiness.
+
+
+### Final acceptance closure continuation (2026-11-29)
+
+- Same-goal missing-input recovery: **1 real-Ollama Playwright journey passed**. Submitted a goal without a dataset once, observed specific clarification and no tasks/actions/artifacts, supplied structured values on the existing goal, retried idempotently, approved the plan and each Manual-mode action through the global approval UI, and downloaded the independently verified report. Backend retry/idempotency/clarification regression: **1 passed** on isolated PostgreSQL 17 + pgvector at 15434.
+- Approval-count tenant isolation/resolution and safe display filename tests: **2 passed** on isolated PostgreSQL.
+- Fresh worker-process completion, persisted-artifact reconciliation/drift, canonical dataset mismatch rejection, and bounded reviewed analysis fallback policy: **4 passed** on isolated PostgreSQL after the semantic-recovery correction.
+- Semantic-recovery correction is narrow: only a semantic postcondition failure from the previously approved `sandbox.python` primary can select its already-reviewed `data.analyze` alternative, within the retry budget. A full injected wrong-statistics workflow recovery journey remains unverified.
+- `git diff --check` passed. Pytest emitted a Windows temporary-directory cleanup `PermissionError` in its atexit callback after successful test exit; pytest itself exited 0. The isolated container was stopped after validation and its volume retained.
+- This continuation does not validate the complete approval keyboard/queue/expiry matrix, OS-level worker termination at every checkpoint, comprehensive accessibility, or a full semantic-recovery journey. No port 5433 access, live Google writes, remote inference or deployment occurred.

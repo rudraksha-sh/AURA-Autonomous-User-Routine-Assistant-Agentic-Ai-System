@@ -33,3 +33,6 @@ oauthlib==4.0.1
 pyasn1==0.6.5
 requests==2.33.0
 urllib3==2.8.0
+
+# Windows does not provide the system IANA timezone database used by zoneinfo.
+tzdata==2025.3; sys_platform == "win32"

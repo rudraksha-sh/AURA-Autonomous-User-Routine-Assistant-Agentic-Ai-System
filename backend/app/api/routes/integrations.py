@@ -17,14 +17,14 @@ from app.integrations.google.client import (
     exchange_google_code,
     get_google_user_info,
 )
-from app.integrations.google import reads
+from app.integrations.google import grants, reads
 from app.integrations.google.token_storage import TokenStorageError
 from app.integrations.google.oauth import (
     GOOGLE_OAUTH_SCOPES,
     build_google_authorization_url,
     oauth_state_store,
 )
-from app.services.integration_service import upsert_google_integration
+from app.services.integration_service import get_google_integration, upsert_google_integration
 from app.models.integration import Integration
 from app.schemas.integration import GoogleIntegrationStatus
 
@@ -92,6 +92,52 @@ def connect_google(
     }
 
 
+WriteCapability = Literal["calendar", "gmail_drafts", "gmail_send", "gmail_organize", "drive"]
+
+
+class GoogleWriteConsent(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    capability: WriteCapability
+    authorized: StrictBool
+
+
+@router.get("/google/write")
+def google_write_status(user_id: int = Depends(get_current_user_id), db: Session = Depends(get_db)):
+    connected = []
+    for capability in grants.CAPABILITIES:
+        try:
+            grants.grant(db, user_id, capability)
+        except PermissionError:
+            continue
+        connected.append(capability)
+    return {"enabled": grants.enabled(), "connected": connected}
+
+
+@router.post("/google/write/connect")
+def connect_google_write(body: GoogleWriteConsent, user_id: int = Depends(get_current_user_id)):
+    require_google_configuration()
+    if not body.authorized or not grants.enabled():
+        raise HTTPException(403, "Google write consent and operator opt-in are required.")
+    if not oauth_connect_limiter.allow(str(user_id)):
+        raise HTTPException(429, "Too many Google connection attempts.")
+    scopes = grants.scopes_for(body.capability)
+    try:
+        state = oauth_state_store.create(user_id, scopes)
+    except ValueError:
+        raise HTTPException(429, "Google authorization capacity reached.") from None
+    return {"authorization_url": build_google_authorization_url(state, scopes)}
+
+
+@router.delete("/google/write/{capability}", status_code=204)
+def disconnect_google_write(capability: WriteCapability, user_id: int = Depends(get_current_user_id),
+                            db: Session = Depends(get_db)):
+    row = get_google_integration(db, user_id, provider=grants.provider(capability))
+    if row is not None:
+        db.delete(row)
+        db.commit()
+    return Response(status_code=204)
+
+
 @router.get("/google/callback")
 def google_callback(
     code: str | None = Query(default=None),
@@ -129,6 +175,9 @@ def google_callback(
 
     user_id, requested_scopes = grant
     require_google_configuration()
+    capability = grants.callback_capability(requested_scopes)
+    if capability and not grants.enabled():
+        raise HTTPException(403, "Google write tools are disabled.")
     stage = "token_exchange"
     try:
         credentials = exchange_google_code(code, requested_scopes) if requested_scopes else exchange_google_code(code)
@@ -140,6 +189,8 @@ def google_callback(
         if (not credentials.token or not set(scopes).issubset(allowed)
                 or (requested_scopes and requested_scopes[-1] not in scopes)):
             raise ValueError
+        if capability and granted_scopes is None:
+            raise ValueError("Google did not explicitly return granted write scopes.")
         stage = "account_lookup"
         google_user = get_google_user_info(credentials)
     except Exception as exc:
@@ -161,6 +212,14 @@ def google_callback(
             detail="Google account identity was not returned",
         )
 
+    if capability:
+        read = get_google_integration(db, user_id)
+        prior = get_google_integration(db, user_id, provider=grants.provider(capability))
+        if any(existing and existing.provider_account_id != provider_account_id for existing in (read, prior)):
+            raise HTTPException(403, "Google write grants must belong to the connected account.")
+        if not credentials.refresh_token and (prior is None or not prior.refresh_token):
+            raise HTTPException(502, "Google did not return an offline write grant.")
+
     scopes_value = " ".join(scopes) if scopes else None
 
     upsert_google_integration(
@@ -171,6 +230,7 @@ def google_callback(
         refresh_token=credentials.refresh_token,
         token_expiry=credentials.expiry,
         scopes=scopes_value,
+        **({"provider": grants.provider(capability)} if capability else {}),
     )
 
     return RedirectResponse(

@@ -43,6 +43,9 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
     const syncAccountTheme = async () => {
       if (!getAccessToken()) return;
+      // Keep an explicit browser choice stable across route reloads. The
+      // account preference initializes a device only when it has no choice.
+      if (window.localStorage.getItem(STORAGE_KEY) !== null) return;
       const versionAtStart = preferenceChangeVersion.current;
       try {
         const preference = await fetchThemePreference();

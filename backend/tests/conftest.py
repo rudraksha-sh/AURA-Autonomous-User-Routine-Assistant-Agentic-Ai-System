@@ -15,12 +15,13 @@ from app.main import app
 
 
 postgres_url = os.environ.get("AURA_TEST_POSTGRES_URL")
+postgres_test_port = int(os.environ.get("AURA_TEST_POSTGRES_PORT", "15432"))
 if postgres_url:
     parsed = make_url(postgres_url)
     if (parsed.drivername != "postgresql+psycopg" or parsed.host != "127.0.0.1"
             or parsed.database != "aura_workflow_test" or parsed.username != "aura_test"
-            or parsed.port != 15432 or parsed.query):
-        raise RuntimeError("Use aura_test on the disposable aura_workflow_test database at 127.0.0.1:15432.")
+            or postgres_test_port not in {15432, 15434} or parsed.port != postgres_test_port or parsed.query):
+        raise RuntimeError("Use aura_test on the isolated aura_workflow_test database at an approved loopback test port.")
     base_engine = create_engine(parsed, hide_parameters=True)
 else:
     base_engine = create_engine(

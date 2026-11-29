@@ -32,6 +32,9 @@ def event(state: WorkflowState, agent: str, outcome: str = "completed") -> dict:
 def supervise(state: WorkflowState) -> dict:
     intent = route_intent(state)
     scopes = [CREATE_GOAL_TASKS] if intent == "plan_goal" else []
+    if intent == "execute_tools":
+        from app.workflows.tool_plan import capability_catalog
+        scopes = sorted(key for key, tool in capability_catalog().items() if tool["workflow_eligible"])
     return {"permitted_scopes": scopes, **event(state, "supervisor")}
 
 
@@ -86,6 +89,14 @@ def schedule(state: WorkflowState, db: Session) -> dict:
 
 
 def review(state: WorkflowState) -> dict:
+    if state["intent"] == "execute_tools":
+        decision = interrupt({"scope": "tools.execute", "goal_id": state["goal_id"],
+                              "fingerprint": state["tool_plan"]["fingerprint"]})
+        if decision not in ("approve", "reject", "cancel"):
+            raise ValueError("Invalid tool plan approval.")
+        outcome = {"approve": "approved", "reject": "rejected", "cancel": "cancelled"}[decision]
+        return {"decision": decision, "approval_status": outcome, "status": outcome,
+                **event(state, "approval", outcome)}
     if state.get("grant_id"):
         return {
             "decision": "approve", "approval_status": "grant_required",
@@ -129,3 +140,108 @@ def verify(state: WorkflowState, db: Session) -> dict:
 def run_simulation(state: WorkflowState, db: Session) -> dict:
     result = simulate(db, state["user_id"], WhatIfRequest.model_validate(state["scenario"]))
     return {"simulation": result.model_dump(mode="json"), "status": "completed", **event(state, "simulation")}
+
+def plan_tools(state: WorkflowState, db: Session) -> dict:
+    from sqlalchemy import select
+
+    from app.agents.execution.workspace import Workspace
+    from app.agents.memory.agent import execution_context
+    from app.agents.planner import local_tool_planning, tool_planner
+    from app.agents.supervisor.agent import authorize_tool_proposal
+    from app.core.config import settings
+    from app.integrations.google.artifacts import ArtifactReference, load
+    from app.models.user import User
+    from app.workflows import tool_plan, tool_runtime
+
+    snapshot = PlanningSnapshot.model_validate(state["context_snapshot"])
+    namespace = "run_" + state["run_id"].replace("-", "")
+    capabilities = tool_plan.capability_catalog()
+    use_ai = settings.ai_provider == "ollama" and db.scalar(
+        select(User.use_ai_planning).where(User.id == state["user_id"])
+    )
+    context = {}
+    if use_ai:
+        context = {
+            "related_source_types": sorted({source.kind for source in snapshot.retrieval.sources}),
+            "saved_preference_count": len(snapshot.memory_versions),
+            "previous_strategies": execution_context(db, state["user_id"], state["goal_id"]),
+        }
+    result = local_tool_planning.resolve(
+        snapshot.goal.title, snapshot.goal.description, state["tool_requirements"], namespace,
+        capabilities, fallback=tool_planner.provider, use_ai=use_ai, context=context,
+        validate_plan=lambda proposal: tool_plan.validate(db, state["user_id"], proposal, namespace),
+    )
+    proposal = result.plan
+    authorize_tool_proposal([action.tool for _, _, action in tool_plan.candidates(proposal)],
+                            state["permitted_scopes"])
+    if proposal.strategy == "file_organization":
+        source = proposal.steps[0].primary.arguments
+        load(Workspace(state["user_id"], state["goal_id"]),
+             ArtifactReference(path=source["path"], sha256=source["expected_sha256"]), 32768)
+    policies = tool_plan.validate(db, state["user_id"], proposal, namespace)
+    plan = {
+        "proposal": proposal.model_dump(mode="json"), "namespace": namespace,
+        "mode": state["tool_mode"], "budget": state["tool_budget"], "policies": policies,
+        "goal_version": snapshot.goal_version, "memory_versions": snapshot.memory_versions,
+        "canonical_inputs": result.canonical_inputs or {},
+        "execution_not_before": state.get("execution_not_before"),
+        "interpretation": result.diagnostics,
+    }
+    plan["fingerprint"] = tool_runtime.digest(plan)
+    return {"tool_plan": plan, **event(state, "planner")}
+
+
+def schedule_tools(state: WorkflowState) -> dict:
+    from app.workflows.tool_contracts import ToolPlan
+    from app.workflows.tool_plan import ordered
+
+    proposal = ToolPlan.model_validate(state["tool_plan"]["proposal"])
+    layers = [[step.key for step in layer] for layer in ordered(proposal)]
+    return {"tool_schedule": {"layers": layers}, **event(state, "scheduler")}
+
+
+def simulate_tools(state: WorkflowState) -> dict:
+    from app.workflows.tool_contracts import ToolPlan
+    from app.workflows.tool_plan import sandbox_cost
+
+    plan = state["tool_plan"]
+    proposal = ToolPlan.model_validate(plan["proposal"])
+    primary_bytes = sum(step.primary.artifact_bytes for step in proposal.steps)
+    costs = [sandbox_cost(step.primary.tool) for step in proposal.steps]
+    budget = plan["budget"]
+    cpu = sum(cost[0] for cost in costs)
+    memory = max(cost[1] for cost in costs)
+    return {"tool_simulation": {
+        "minimum_actions": len(proposal.steps), "reserved_artifact_bytes": primary_bytes,
+        "sandbox_cpu_seconds": cpu, "minimum_sandbox_memory_mib": memory,
+        "fits": (len(proposal.steps) <= budget["max_actions"] and primary_bytes <= budget["artifact_bytes"]
+                 and cpu <= budget["sandbox_cpu_seconds"] and memory <= budget["sandbox_memory_mib"]),
+        "spending_cents": 0,
+    }, **event(state, "simulation")}
+
+
+def activate_tools(state: WorkflowState, db: Session) -> dict:
+    from app.workflows import tool_runtime
+
+    if not state["tool_simulation"]["fits"]:
+        raise ValueError("The primary plan does not fit the selected execution budget.")
+    return {**tool_runtime.activate(db, state), **event(state, "execution", "approved")}
+
+
+def advance_tools(state: WorkflowState, db: Session) -> dict:
+    from app.models.workflow import WorkflowRun
+    from app.workflows import tool_runtime
+
+    row = db.get(WorkflowRun, state["run_id"])
+    runtime, status, outcome = tool_runtime.advance(db, row)
+    previous = row.result["tool_runtime"]["steps"]
+    replanned = any(len(item["actions"]) > 1 and len(item["actions"]) > len(previous[key]["actions"])
+                    for key, item in runtime["steps"].items())
+    trace = event(state, "replanning", "approved_alternative") if replanned else {}
+    return {**tool_runtime.summarize(row, runtime, outcome), "status": status, **trace}
+
+
+def verify_tool_workflow(state: WorkflowState) -> dict:
+    # Individual action evidence is independently checked before the ledger advances.
+    result = state["tool_runtime"]["outcome"]
+    return event(state, "verification" if result != "running" else "execution", result)

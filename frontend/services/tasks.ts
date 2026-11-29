@@ -45,6 +45,7 @@ async function fetchJson<T>(url: string, options: RequestInit = {}): Promise<T> 
 }
 
 export const getTasks = () => fetchJson<Task[]>("/api/tasks");
+export const getGoalTasks = (goalId: number) => fetchJson<Task[]>(`/api/tasks/goals/${goalId}/tasks`);
 export const createTask = (goalId: number, data: CreateTaskInput) =>
   fetchJson<Task>(`/api/tasks/goals/${goalId}/tasks`, { method: "POST", body: JSON.stringify(data) });
 export const updateTask = (taskId: number, data: UpdateTaskInput) =>

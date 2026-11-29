@@ -13,7 +13,7 @@ class WorkflowState(TypedDict, total=False):
     previous_run_id: str | None
     comparison: dict
     reconciliation: dict
-    intent: Literal["plan_goal", "simulate"]
+    intent: Literal["plan_goal", "simulate", "execute_tools", "advance_tools"]
     permitted_scopes: list[str]
     target_date: str
     task_count: int
@@ -32,3 +32,12 @@ class WorkflowState(TypedDict, total=False):
     evidence: dict
     errors: list[str]
     trace: Annotated[list[dict[str, str]], add]
+    tool_requirements: dict
+    tool_mode: str
+    tool_budget: dict
+    tool_plan: dict
+    tool_schedule: dict
+    tool_simulation: dict
+    tool_runtime: dict
+    tool_feedback: dict
+    execution_not_before: str | None

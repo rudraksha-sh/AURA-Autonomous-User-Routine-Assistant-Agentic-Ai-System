@@ -36,6 +36,7 @@ class TaskResponse(BaseModel):
     priority: str
     estimated_minutes: int | None
     deadline: datetime | None
+    scheduled_at: datetime | None = None
     position: int
     created_at: datetime
     updated_at: datetime

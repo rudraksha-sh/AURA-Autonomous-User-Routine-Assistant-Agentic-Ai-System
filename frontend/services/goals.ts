@@ -86,6 +86,14 @@ export const updateGoal = (
     body: JSON.stringify(data),
   });
 
+export const retryGoalPlan = (
+  goalId: number,
+  input: { idempotency_key: string; execution_mode?: "manual" | "semi_autonomous" | "bounded_autonomous"; tool_requirements?: Record<string, unknown> },
+) => fetchJson<Goal>(`/api/goals/${goalId}/plan`, {
+  method: "POST",
+  body: JSON.stringify(input),
+});
+
 export const deleteGoal = (goalId: number) =>
   fetchJson<void>(`/api/goals/${goalId}`, {
     method: "DELETE",

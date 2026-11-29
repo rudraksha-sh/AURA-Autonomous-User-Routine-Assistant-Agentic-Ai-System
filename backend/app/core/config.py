@@ -21,8 +21,15 @@ class Settings(BaseSettings):
 
     openrouter_api_key: str = ""
     ai_model: str = "openai/gpt-4o-mini"
-    ai_provider: Literal["openrouter", "disabled"] = "openrouter"
+    ai_provider: Literal["openrouter", "ollama", "disabled", "deterministic"] = "openrouter"
     ai_timeout_seconds: int = Field(default=15, ge=1, le=60)
+    ollama_url: str = "http://127.0.0.1:11434"
+    ollama_model: str = "qwen2.5:1.5b"
+    ollama_connect_seconds: float = Field(default=1.0, gt=0, le=5)
+    ollama_inference_seconds: int = Field(default=25, ge=1, le=55)
+    ollama_context_tokens: int = Field(default=8192, ge=2048, le=16384)
+    ollama_output_tokens: int = Field(default=512, ge=128, le=2048)
+    ollama_stream: bool = False
 
     jwt_secret_key: str
     jwt_algorithm: str = "HS256"

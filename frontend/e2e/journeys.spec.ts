@@ -1,6 +1,8 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
+import { mkdir } from "node:fs/promises";
+import { join } from "node:path";
 
 const password = "Browser-Test#12345";
 const target = "2030-01-02";
@@ -78,6 +80,36 @@ test("register, verify, sign in to a protected destination, and log out", async 
   await page.goto("/planner/workflows");
   await expect(page).toHaveURL(/\/login\?next=%2Fplanner%2Fworkflows/);
   expect(browser).toEqual({ errors: [], failures: [], http: [] });
+});
+
+test("mission control goal intent opens the existing creation form without submitting", async ({ page }) => {
+  await newSession(page);
+  const evidence = join(process.cwd(), "..", "docs", "evidence");
+  await mkdir(evidence, { recursive: true });
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto("/dashboard");
+  await expect(page.getByRole("heading", { name: /Good (morning|afternoon|evening)/ })).toBeVisible();
+  await expect(page.getByLabel("What would you like to accomplish?")).toBeVisible();
+  await page.screenshot({ path: join(evidence, "aura-dashboard-light-1440.png"), fullPage: true });
+  await page.getByRole("button", { name: "Dark theme" }).click();
+  await expect(page.locator("html")).toHaveClass(/dark/);
+  await page.screenshot({ path: join(evidence, "aura-dashboard-dark-1440.png"), fullPage: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({ path: join(evidence, "aura-dashboard-dark-390.png"), fullPage: true });
+  const overflow = await page.evaluate(() => ({
+    width: document.documentElement.scrollWidth,
+    elements: Array.from(document.querySelectorAll<HTMLElement>("body *"))
+      .map((element) => ({ tag: element.tagName, text: element.innerText?.slice(0, 40), className: String(element.className).slice(0, 80), right: Math.round(element.getBoundingClientRect().right), width: Math.round(element.getBoundingClientRect().width) }))
+      .filter((element) => element.right > window.innerWidth + 1)
+      .slice(0, 10),
+  }));
+  expect(overflow.width, JSON.stringify(overflow.elements)).toBeLessThanOrEqual(390);
+  await page.getByLabel("What would you like to accomplish?").fill("Prepare a short project plan for review");
+  await page.getByRole("button", { name: "Plan a goal" }).click();
+  await expect(page).toHaveURL(/\/goals$/);
+  await expect(page.getByLabel("Description")).toHaveValue("Prepare a short project plan for review");
+  await expect(page.getByLabel(/Automatically plan, schedule and execute this goal/)).not.toBeChecked();
+  await expect(page.getByText("0 goals", { exact: true })).toBeVisible();
 });
 
 test("plan, visualize, approve, schedule, replan, reject, and run bounded autonomy with tenant isolation", async ({ page, browser }) => {

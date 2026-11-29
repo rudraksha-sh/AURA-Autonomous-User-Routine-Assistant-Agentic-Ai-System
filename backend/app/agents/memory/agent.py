@@ -64,3 +64,30 @@ def save_memory(db: Session, user_id: int, memory_id: str, text: str, use_for_pl
     memory.expires_at = datetime.now(timezone.utc) + timedelta(days=days)
     db.commit()
     return memory
+
+def execution_feedback(strategy, steps):
+    """Persist execution patterns without including arguments, results, or external text."""
+    return {
+        "strategy": strategy,
+        "verified": sorted(key for key, item in steps.items() if item["status"] == "verified"),
+        "failed": sorted(key for key, item in steps.items() if item["status"] in ("failed", "blocked")),
+        "failure_categories": {key: item["reason"] for key, item in steps.items()
+                               if item["status"] in ("failed", "blocked") and "reason" in item},
+        "unknown": sorted(key for key, item in steps.items() if item["status"] == "unknown"),
+        "alternatives": sorted(key for key, item in steps.items() if len(item["actions"]) > 1),
+        "recovery_categories": {key: item["recovery_reason"] for key, item in steps.items()
+                                if "recovery_reason" in item},
+    }
+
+
+def execution_context(db, user_id, goal_id):
+    """Use only completed, owner-scoped strategy labels from prior tool runs."""
+    from app.models.workflow import WorkflowRun
+
+    records = db.scalars(select(WorkflowRun.result).where(
+        WorkflowRun.user_id == user_id, WorkflowRun.goal_id == goal_id,
+        WorkflowRun.status == "completed",
+    ).order_by(WorkflowRun.updated_at.desc()).limit(5))
+    allowed = {"dataset_report", "browser_report", "meeting_preparation", "file_organization", "dynamic"}
+    return sorted({strategy for result in records if
+                   (strategy := result.get("tool_feedback", {}).get("strategy")) in allowed})

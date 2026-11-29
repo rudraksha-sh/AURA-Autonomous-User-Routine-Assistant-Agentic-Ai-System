@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useRouter } from "next/navigation";
 
 import { GoalForm } from "@/components/goals/GoalForm";
 import { GoalList } from "@/components/goals/GoalList";
@@ -14,6 +15,7 @@ import {
 import type { Goal } from "@/types/goal";
 
 export default function GoalsPage() {
+  const router = useRouter();
   const [goals, setGoals] = React.useState<Goal[]>([]);
   const [isLoading, setIsLoading] = React.useState(true);
   const [isCreating, setIsCreating] = React.useState(false);
@@ -58,6 +60,10 @@ export default function GoalsPage() {
     description: string | null;
     priority: string;
     continue_without_asking: boolean;
+    idempotency_key: string;
+    execution_mode: "manual" | "semi_autonomous" | "bounded_autonomous";
+    tool_requirements: Record<string, unknown>;
+    schedule_at: string | null;
   }) {
     try {
       setIsCreating(true);
@@ -69,6 +75,13 @@ export default function GoalsPage() {
       });
 
       setGoals((currentGoals) => [newGoal, ...currentGoals]);
+      if (data.continue_without_asking) {
+        if (newGoal.execution_workflow_id) {
+          router.push(`/goals/${newGoal.id}?workflow=${encodeURIComponent(newGoal.execution_workflow_id)}`);
+        } else {
+          setError("Goal saved. AURA could not queue its workflow yet. Review the goal details and retry from its lifecycle panel.");
+        }
+      }
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Unable to create goal."
@@ -106,7 +119,7 @@ export default function GoalsPage() {
       <div className="min-w-0 flex-1">
         <Header userName="User" title="Goals" />
 
-        <main className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 sm:py-10 md:px-8">
+        <main className="mx-auto w-full max-w-[1440px] px-4 py-8 sm:px-6 sm:py-10 md:px-8">
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
               Goals

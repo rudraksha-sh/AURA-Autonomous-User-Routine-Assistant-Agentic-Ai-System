@@ -9,3 +9,16 @@ class VerificationReceipt(BaseModel):
     changed_task_ids: list[int] = Field(default_factory=list)
     missing_task_ids: list[int] = Field(default_factory=list)
     evidence_version: Literal["task-fingerprint-v1"] | None = None
+
+
+class ToolStepEvidence(BaseModel):
+    step: str
+    status: str
+    action_id: str | None = None
+    evidence_type: str | None = None
+
+
+class ToolWorkflowVerification(BaseModel):
+    status: Literal["pending", "approved", "running", "paused", "authorization_paused",
+                    "success", "partial", "failure", "unknown", "cancelled"]
+    steps: list[ToolStepEvidence]

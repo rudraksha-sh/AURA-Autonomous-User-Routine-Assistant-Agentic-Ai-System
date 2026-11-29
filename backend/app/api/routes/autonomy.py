@@ -12,6 +12,7 @@ from app.api.routes.workflows import limit_mutation
 from app.core.security import get_current_user_id
 from app.db.session import get_db
 from app.models.autonomy import AutonomyGrant
+from app.workflows import tool_runtime
 from app.schemas.autonomy import GrantCreate, GrantResponse, GrantTransition
 
 router = APIRouter(prefix="/api/v1/autonomy", tags=["Autonomous mode"])
@@ -21,7 +22,8 @@ mutations = [Depends(limit_mutation)]
 def grant_view(grant: AutonomyGrant) -> GrantResponse:
     status = grant.status
     if status != "revoked":
-        if grant.consent_version != CONSENT_VERSION:
+        expected = tool_runtime.CONSENT_VERSION if grant.operation == tool_runtime.GRANT_OPERATION else CONSENT_VERSION
+        if grant.consent_version != expected:
             status = "consent_required"
         elif grant.expires_at.replace(tzinfo=grant.expires_at.tzinfo or timezone.utc) <= datetime.now(timezone.utc):
             status = "expired"
@@ -83,6 +85,7 @@ def transition_grant(grant_id: UUID, body: GrantTransition, user_id: int = Depen
 
 @router.post("/stop", status_code=204, dependencies=mutations)
 def emergency_stop(user_id: int = Depends(get_current_user_id), db: Session = Depends(get_db)):
+    tool_runtime.stop_all(db, user_id)
     db.execute(update(AutonomyGrant).where(
         AutonomyGrant.user_id == user_id, AutonomyGrant.status != "revoked",
     ).values(status="revoked"))

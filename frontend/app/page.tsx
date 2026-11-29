@@ -1,47 +1,35 @@
 import Link from "next/link";
-import { ArrowRight, CheckCircle2, Sparkles, Target } from "lucide-react";
+import { ArrowDown, ArrowRight, ArrowUpRight, CalendarClock, ChevronRight, CircleHelp, FileCheck2, LockKeyhole, Orbit, Play, Sparkles, Workflow } from "lucide-react";
+import { ThemeControl } from "@/components/theme/ThemeControl";
+
+const features = [
+  { title: "Intelligent goal planning", text: "Turn one clear objective into a structured, dependency-aware plan.", icon: Orbit, span: "md:col-span-7", tone: "from-teal-500/15 to-white/10" },
+  { title: "Autonomous execution", text: "Run eligible local actions through bounded, auditable workflows.", icon: Workflow, span: "md:col-span-5", tone: "from-indigo-500/15 to-white/10" },
+  { title: "Smart scheduling", text: "Coordinate human activities and due-time-aware tool actions.", icon: CalendarClock, span: "md:col-span-4", tone: "from-cyan-500/15 to-white/10" },
+  { title: "Human responsibility", text: "Keep real-world tasks with the person doing the work.", icon: CircleHelp, span: "md:col-span-4", tone: "from-violet-500/15 to-white/10" },
+  { title: "Verified deliverables", text: "Artifacts are checked against observable execution evidence.", icon: FileCheck2, span: "md:col-span-4", tone: "from-emerald-500/15 to-white/10" },
+];
+const flow = ["Goal", "Plan", "Schedule", "Authorize", "Execute", "Verify"];
 
 export default function Home() {
-  return (
-    <main className="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-12">
-      <div className="w-full max-w-3xl rounded-3xl border border-slate-200 bg-white p-7 shadow-sm sm:p-12">
-        <Link href="/login" className="inline-flex items-center gap-3 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2">
-          <span className="flex size-11 items-center justify-center rounded-xl bg-blue-600 text-lg font-bold text-white">A</span>
-          <span className="text-lg font-bold tracking-tight text-slate-900">AURA</span>
-        </Link>
+  return <main className="min-h-screen overflow-hidden px-4 pb-12 sm:px-7 lg:px-10">
+    <header className="aura-glass sticky top-3 z-40 mx-auto mt-3 flex max-w-[1440px] items-center justify-between gap-4 rounded-2xl px-4 py-3 sm:px-6">
+      <Link href="/" className="aura-focus flex items-center gap-2.5 rounded-xl"><span className="grid size-10 place-items-center rounded-[14px] bg-slate-950 text-sm font-bold text-white shadow-md dark:bg-teal-300 dark:text-slate-950">A</span><span><span className="block text-lg font-semibold tracking-tight">AURA</span><span className="hidden text-[10px] font-medium uppercase tracking-[.16em] text-slate-500 sm:block">From AI Answers to AI Action</span></span></Link>
+      <nav aria-label="Main navigation" className="hidden items-center gap-7 text-sm font-medium text-slate-600 dark:text-slate-300 md:flex"><a className="aura-focus rounded" href="#features">Features</a><a className="aura-focus rounded" href="#how-it-works">How it works</a><a className="aura-focus rounded" href="#technology">Technology</a><Link className="aura-focus rounded" href="/about">About AURA</Link></nav>
+      <div className="flex items-center gap-2"><ThemeControl compact /><Link href="/login" className="aura-focus hidden rounded-xl px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-white/60 dark:text-slate-200 dark:hover:bg-white/10 sm:inline-flex">Sign in</Link><Link href="/register" className="aura-focus inline-flex items-center gap-2 rounded-xl bg-teal-800 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-teal-900 dark:bg-teal-300 dark:text-slate-950 dark:hover:bg-teal-200">Get started<ArrowRight className="size-4" /></Link></div>
+    </header>
 
-        <div className="mt-14 max-w-2xl">
-          <span className="inline-flex items-center gap-2 rounded-full bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700">
-            <Sparkles aria-hidden="true" className="size-4" />
-            Your personal routine workspace
-          </span>
-          <h1 className="mt-5 text-4xl font-bold tracking-tight text-slate-950 sm:text-5xl">
-            Make progress, one meaningful step at a time.
-          </h1>
-          <p className="mt-5 max-w-xl text-base leading-7 text-slate-600">
-            Keep your goals organized, follow deadlines, and see your progress in one clear workspace.
-          </p>
-          <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-            <Link href="/register" className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2">
-              Get started <ArrowRight aria-hidden="true" className="size-4" />
-            </Link>
-            <Link href="/login" className="inline-flex items-center justify-center rounded-xl border border-slate-200 px-5 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2">
-              Sign in
-            </Link>
-          </div>
-        </div>
+    <section className="mx-auto grid max-w-[1440px] items-center gap-12 pb-20 pt-16 md:grid-cols-12 md:gap-8 md:pb-28 md:pt-24">
+      <div className="md:col-span-7"><p className="inline-flex items-center gap-2 rounded-full bg-white/55 px-3 py-1.5 text-xs font-semibold uppercase tracking-[.14em] text-teal-900 ring-1 ring-white/80 dark:bg-slate-900/45 dark:text-teal-200 dark:ring-white/10"><Sparkles className="size-3.5" />A goal workspace with follow-through</p><h1 className="mt-6 max-w-3xl text-5xl font-semibold leading-[1.03] tracking-[-.055em] text-slate-950 sm:text-6xl lg:text-[72px] dark:text-white">Your goals.<br/><span className="text-teal-800 dark:text-teal-300">Planned. Executed.</span></h1><p className="mt-6 max-w-2xl text-lg leading-8 text-slate-600 dark:text-slate-300">From AI Answers to AI Action. AURA turns an objective into a clear plan, keeps human work human, and runs supported actions only within your permissions.</p><div className="mt-8 flex flex-wrap gap-3"><Link href="/register" className="aura-focus inline-flex items-center gap-2 rounded-[14px] bg-slate-950 px-5 py-3.5 text-sm font-semibold text-white shadow-lg shadow-slate-900/10 transition hover:-translate-y-0.5 dark:bg-teal-300 dark:text-slate-950">Get started<ArrowRight className="size-4" /></Link><a href="#how-it-works" className="aura-focus inline-flex items-center gap-2 rounded-[14px] bg-white/55 px-5 py-3.5 text-sm font-semibold text-slate-700 ring-1 ring-white/80 hover:bg-white/80 dark:bg-slate-900/45 dark:text-slate-200 dark:ring-white/10 dark:hover:bg-slate-800">Explore AURA<ArrowDown className="size-4" /></a></div><p className="mt-5 flex items-center gap-2 text-xs text-slate-500"><LockKeyhole className="size-3.5"/>Sensitive actions keep approval boundaries. Local model and local tools are available.</p></div>
+      <div className="relative md:col-span-5"><div className="absolute -inset-8 rounded-full bg-gradient-to-br from-teal-300/30 via-indigo-300/15 to-transparent blur-3xl"/><div className="aura-glass-elevated relative rotate-1 rounded-[28px] p-5 sm:p-7"><div className="flex items-center justify-between"><div><p className="text-xs font-medium text-slate-500">AURA · ILLUSTRATIVE WORKFLOW</p><p className="mt-1 font-semibold">Analyze a dataset</p></div><span className="rounded-full bg-emerald-100/80 px-3 py-1 text-xs font-semibold text-emerald-800 dark:bg-emerald-300/10 dark:text-emerald-200">Example plan</span></div><div className="mt-6 space-y-3">{[{n:"01",t:"Create the source CSV",state:"Planned"},{n:"02",t:"Calculate summary statistics",state:"Planned"},{n:"03",t:"Generate a Markdown report",state:"Planned"}].map((item)=><div key={item.n} className="flex items-center gap-3 rounded-2xl bg-white/62 p-3.5 ring-1 ring-slate-900/5 dark:bg-slate-950/35 dark:ring-white/5"><span className="grid size-8 place-items-center rounded-xl bg-teal-700 text-xs font-semibold text-white dark:bg-teal-300 dark:text-slate-950">{item.n}</span><p className="min-w-0 flex-1 text-sm font-medium">{item.t}</p><ArrowRight className="size-4 shrink-0 text-indigo-600 dark:text-indigo-300"/><span className="sr-only">{item.state}</span></div>)}</div><div className="mt-5 flex items-center justify-between border-t border-slate-900/10 pt-4 text-xs text-slate-500 dark:border-white/10"><span>Example workflow preview</span><span>Evidence-led</span></div></div></div>
+    </section>
 
-        <div className="mt-14 grid gap-4 border-t border-slate-100 pt-7 sm:grid-cols-2">
-          <div className="flex items-start gap-3 rounded-2xl bg-slate-50 p-4">
-            <Target aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-blue-600" />
-            <div><h2 className="text-sm font-semibold text-slate-900">Keep goals in view</h2><p className="mt-1 text-sm leading-5 text-slate-600">Create, update, and organize the goals that matter to you.</p></div>
-          </div>
-          <div className="flex items-start gap-3 rounded-2xl bg-slate-50 p-4">
-            <CheckCircle2 aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-blue-600" />
-            <div><h2 className="text-sm font-semibold text-slate-900">See your progress</h2><p className="mt-1 text-sm leading-5 text-slate-600">Review goal status and upcoming deadlines at a glance.</p></div>
-          </div>
-        </div>
-      </div>
-    </main>
-  );
+    <section id="features" className="mx-auto max-w-[1440px] scroll-mt-28 pb-20"><div className="mb-7 flex items-end justify-between gap-5"><div><p className="text-xs font-semibold uppercase tracking-[.16em] text-teal-800 dark:text-teal-300">Purposeful automation</p><h2 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">One workspace. Real follow-through.</h2></div><Link href="/about" className="aura-focus hidden items-center gap-1 text-sm font-semibold text-teal-900 dark:text-teal-200 sm:flex">Explore the project<ArrowUpRight className="size-4"/></Link></div><div className="aura-bento-grid">{features.map(({title,text,icon:Icon,span,tone},index)=><article key={title} className={`aura-glass group relative overflow-hidden rounded-[24px] p-5 sm:p-7 ${span} ${index===0?"min-h-56":"min-h-48"}`}><div className={`pointer-events-none absolute inset-0 bg-gradient-to-br ${tone} opacity-90`}/><div className="relative flex h-full flex-col"><span className="grid size-11 place-items-center rounded-2xl bg-white/75 text-teal-800 shadow-sm dark:bg-slate-950/50 dark:text-teal-200"><Icon className="size-5"/></span><h3 className="mt-5 text-lg font-semibold">{title}</h3><p className="mt-2 max-w-lg text-sm leading-6 text-slate-600 dark:text-slate-300">{text}</p><ChevronRight className="absolute bottom-0 right-0 size-5 text-slate-400 transition-transform group-hover:translate-x-1"/></div></article>)}</div></section>
+
+    <section id="how-it-works" className="aura-glass mx-auto max-w-[1440px] scroll-mt-28 rounded-[28px] p-6 sm:p-9 lg:p-12"><div className="grid gap-8 md:grid-cols-12 md:items-end"><div className="md:col-span-5"><p className="text-xs font-semibold uppercase tracking-[.16em] text-indigo-700 dark:text-indigo-300">Human-guided by design</p><h2 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">A clear path from intent to outcome.</h2><p className="mt-4 text-sm leading-6 text-slate-600 dark:text-slate-300">AURA composes registered capabilities, asks for approval when policy requires it, and checks observable results before reporting completion.</p></div><ol className="grid gap-2 sm:grid-cols-3 md:col-span-7">{flow.map((item,index)=><li key={item} className="flex items-center gap-2 rounded-xl bg-white/55 px-3 py-3 text-sm font-medium ring-1 ring-white/80 dark:bg-slate-950/30 dark:ring-white/5"><span className="grid size-7 shrink-0 place-items-center rounded-[10px] bg-indigo-600 text-xs font-bold text-white dark:bg-indigo-400 dark:text-slate-950">{index+1}</span>{item}</li>)}</ol></div></section>
+
+    <section id="technology" className="mx-auto grid max-w-[1440px] gap-5 py-20 md:grid-cols-12"><div className="aura-glass rounded-[24px] p-6 md:col-span-7 sm:p-8"><p className="text-xs font-semibold uppercase tracking-[.16em] text-slate-500">Local-first intelligence</p><h2 className="mt-2 text-2xl font-semibold">Reason locally. Execute deterministically.</h2><p className="mt-3 max-w-2xl text-sm leading-6 text-slate-600 dark:text-slate-300">Ollama can propose a plan; backend contracts, tenant authorization, the durable worker and verification remain authoritative. When inference is unavailable, supported deterministic workflows remain available.</p><Link href="/about#architecture" className="aura-focus mt-5 inline-flex items-center gap-2 text-sm font-semibold text-teal-900 dark:text-teal-200">Explore the architecture<ArrowRight className="size-4"/></Link></div><div className="aura-glass rounded-[24px] p-6 md:col-span-5 sm:p-8"><p className="text-xs font-semibold uppercase tracking-[.16em] text-slate-500">Try a validated example</p><p className="mt-3 text-sm leading-6">Create a CSV file containing 2, 4, 6 and 8. Calculate the count and average, then generate a Markdown report.</p><Link href="/register" className="aura-focus mt-5 inline-flex items-center gap-2 rounded-xl bg-teal-800 px-4 py-2.5 text-sm font-semibold text-white dark:bg-teal-300 dark:text-slate-950">Start with a goal<Play className="size-4"/></Link></div></section>
+
+    <footer className="mx-auto flex max-w-[1440px] flex-col justify-between gap-5 border-t border-slate-900/10 py-8 text-sm text-slate-500 sm:flex-row sm:items-center dark:border-white/10"><Link href="/" className="font-semibold tracking-tight text-slate-800 dark:text-slate-100">AURA <span className="font-normal text-slate-500">· From AI Answers to AI Action</span></Link><nav aria-label="Footer navigation" className="flex flex-wrap gap-x-5 gap-y-2"><Link className="aura-focus rounded" href="/about">About AURA</Link><a className="aura-focus rounded" href="#features">Features</a><Link className="aura-focus rounded" href="/login">Sign in</Link><Link className="aura-focus rounded" href="/register">Get started</Link></nav></footer>
+  </main>;
 }

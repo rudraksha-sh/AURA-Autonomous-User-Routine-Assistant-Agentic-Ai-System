@@ -24,7 +24,7 @@ class GrantResponse(BaseModel):
 
     id: UUID
     goal_id: int | None
-    operation: CreateGoalTasks
+    operation: CreateGoalTasks | Literal["tools.execute"]
     consent_version: str
     status: Literal["active", "paused", "revoked", "expired", "exhausted", "consent_required"]
     runs_remaining: int

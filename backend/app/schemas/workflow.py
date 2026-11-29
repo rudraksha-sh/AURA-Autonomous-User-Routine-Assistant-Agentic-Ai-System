@@ -2,11 +2,12 @@ from datetime import date, datetime, timezone
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, JsonValue, model_validator
 
 from app.agents.context.schemas import ContextPreview
 from app.agents.replanning.schemas import PlanComparison
 from app.agents.intelligence.schemas import CapacityFinding
+from app.workflows.tool_contracts import ToolStart
 from app.schemas.daily_planner import SchedulePreviewResponse, WhatIfRequest, WhatIfResponse
 
 
@@ -44,7 +45,7 @@ class SimulationStart(BaseModel):
     scenario: WhatIfRequest
 
 
-WorkflowStart = Annotated[PlanStart | SimulationStart, Field(discriminator="intent")]
+WorkflowStart = Annotated[PlanStart | SimulationStart | ToolStart, Field(discriminator="intent")]
 
 
 class WorkflowTransition(BaseModel):
@@ -52,6 +53,7 @@ class WorkflowTransition(BaseModel):
 
     operation: Literal["approve", "reject", "pause", "resume", "cancel"]
     revision: int = Field(ge=0)
+    plan_fingerprint: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
 
 
 class UndoRequest(BaseModel):
@@ -93,6 +95,11 @@ class WorkflowEvidence(BaseModel):
 
 
 class WorkflowResult(BaseModel):
+    tool_plan: dict[str, JsonValue] | None = None
+    tool_schedule: dict[str, JsonValue] | None = None
+    tool_simulation: dict[str, JsonValue] | None = None
+    tool_runtime: dict[str, JsonValue] | None = None
+    tool_feedback: dict[str, JsonValue] | None = None
     plan: StoredPlan | None = None
     schedule: SchedulePreviewResponse | None = None
     capacity: CapacityFinding | None = None
@@ -101,6 +108,8 @@ class WorkflowResult(BaseModel):
     trace: list[TraceEvent] = Field(default_factory=list)
     approval_status: str | None = None
     evidence: WorkflowEvidence | None = None
+    lifecycle_error_code: str | None = None
+    lifecycle_message: str | None = None
 
 
 class WorkflowResponse(BaseModel):
@@ -108,7 +117,7 @@ class WorkflowResponse(BaseModel):
 
     id: UUID
     goal_id: int | None
-    status: Literal["awaiting_approval", "paused", "cancelled", "rejected", "completed", "undone"]
+    status: Literal["planning", "awaiting_approval", "approved", "running", "paused", "cancelled", "rejected", "completed", "failed", "undone"]
     revision: int
     created_at: UtcTimestamp
     updated_at: UtcTimestamp

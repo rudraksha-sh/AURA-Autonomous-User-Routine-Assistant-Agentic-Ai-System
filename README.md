@@ -10,6 +10,8 @@
   Transform ambitions into structured plans, actionable tasks, and measurable progress.
 </p>
 
+> **Development release scope:** Tasks 27–32 add bounded local tool execution, local-model planning, durable approvals, verification and an execution dashboard. The local development workflow uses free software. Google writes remain disabled by default and were validated with mocks only. Existing hosted links below are not evidence of a Task 32 production release.
+
 <p align="center">
   <a href="https://aura-autonomous-user-routine-assist.vercel.app">
     <img src="https://img.shields.io/badge/🌐_Live_Demo-Visit_AURA-8B5CF6?style=for-the-badge" alt="Visit live demo" />
@@ -63,6 +65,42 @@ Open **Planner → Agent workflows** to preview and approve a goal plan, estimat
 - [Agent catalog](docs/AGENT_CATALOG.md), [permissions](docs/PERMISSIONS.md), and [rollback](docs/ROLLBACK.md)
 - [Setup and deployment](docs/SETUP.md), [test report](docs/TEST_REPORT.md), and [cleanup report](docs/CLEANUP_REPORT.md)
 
+## Unified goal lifecycle and autonomous execution (local development)
+
+AURA's **Create a goal** form is the primary entry point. Select **Automatically plan, schedule and execute this goal** to persist one goal-linked planning workflow. The background worker passes it through the existing LangGraph, previews and validates a tool plan, and waits for approval. After approval, AURA creates the associated tasks and schedule, dispatches authorized and due actions through the durable outbox, independently verifies results and synchronizes task/goal progress. The model cannot grant permissions or dispatch tools directly. Human tasks remain pending until the user completes them.
+
+The goal detail page now shows its task breakdown and linked workflow, approvals, progress, dependencies and verified artifacts. The global Execution dashboard at **Planner → Execution** remains available for cross-workflow monitoring, audit and advanced controls. Both use authenticated polling. Local workspaces and sandboxed runtimes are configured separately. Google Calendar/Gmail/Drive write operations require incremental consent and individual approval and are disabled by default. See [Unified goal lifecycle](docs/GOAL_LIFECYCLE.md).
+
+First-run Windows PowerShell setup (Docker Desktop, Python, Node.js and Ollama required):
+
+```powershell
+.\scripts\dev.ps1 -Setup -DatabasePort 15433 -OllamaUrl http://127.0.0.1:11435
+# Later starts can omit -Setup; the selected port/model endpoint are configurable.
+.\scripts\dev.ps1 -DatabasePort 15433 -OllamaUrl http://127.0.0.1:11435
+# Open http://127.0.0.1:3000/goals and create a goal
+.\scripts\dev.ps1 -Stop
+```
+
+The script uses a distinct launcher-owned pgvector database on loopback port `15433` by default (override with `-DatabasePort`), applies local migrations only after an authenticated SQL identity check, starts API/worker/frontend with health checks, and refuses occupied or foreign resources. `-OllamaUrl` selects an already-running loopback Ollama endpoint. It never uses port `5433` and leaves other disposable databases untouched. The port, container project and named volume are isolated from the separate test database on `15432`. See the [local demo/viva guide](docs/DEMO_GUIDE.md), [capability matrix](docs/CAPABILITY_MATRIX.md), [execution tools](docs/EXECUTION_TOOLS.md), [Google execution](docs/GOOGLE_EXECUTION.md), [tool orchestration](docs/TOOL_ORCHESTRATION.md), [local AI](docs/LOCAL_AI.md), and [execution dashboard](docs/EXECUTION_DASHBOARD.md).
+
+```mermaid
+flowchart LR
+  User[Goal and constraints] --> Sup[Supervisor]
+  Sup --> Ctx[Context and Memory]
+  Ctx --> Plan[Planner: Ollama or deterministic fallback]
+  Plan --> Validate[Typed tool, ownership, budget and permission validation]
+  Validate --> Review[Plan preview and approval]
+  Review --> Graph[Existing persisted LangGraph workflow]
+  Graph --> Outbox[Durable action outbox]
+  Outbox --> Worker[Background worker]
+  Worker --> Tools[Registered local or approved provider tools]
+  Tools --> Verify[Independent Verification Agent]
+  Verify --> Artifact[Verified artifact and audit shown in dashboard]
+  Verify -->|bounded recovery| Plan
+```
+
+This is a development release, not a production-readiness declaration. Current regression evidence and remaining gaps are recorded in [TEST_REPORT.md](docs/TEST_REPORT.md) and [RELEASE_READINESS.md](docs/RELEASE_READINESS.md).
+
 ## 🚀 Live Application
 
 | Component | Link |
@@ -88,8 +126,10 @@ Open **Planner → Agent workflows** to preview and approve a goal plan, estimat
 
 - Create and manage goals.
 - Store goal descriptions, priorities, and deadlines.
-- Organize goal-related work into actionable tasks.
-- Maintain persistent goal and task records.
+- Optionally start the complete lifecycle from goal creation: plan, review, schedule, execute authorized actions, verify outcomes, and synchronize task progress.
+- Keep human-required tasks actionable and pending until the user marks them complete.
+- View linked tasks, workflow dependencies, approvals, execution progress, and verified artifacts on the goal detail page.
+- Maintain persistent goal, task, schedule, workflow, and verification records.
 
 ### 🧠 AI-assisted planning
 
@@ -458,3 +498,7 @@ No license has been specified in the repository documentation. Add a `LICENSE` f
   <br />
   Built as AURA evolves toward a more capable autonomous routine assistant.
 </p>
+
+## AURA Glass and project showcase
+
+The public landing page is `/`; authenticated workspaces include Goals, Tasks, Planner, Execution, Artifacts and Approvals. The shared header provides the theme selector (Light, Dark, System) and global approval inbox. `/about` presents the implemented architecture and agent/tool catalog. These interfaces use the AURA Glass tokens and component guidance in [docs/AURA_GLASS.md](docs/AURA_GLASS.md). Verified local screenshots are under `docs/evidence/`.

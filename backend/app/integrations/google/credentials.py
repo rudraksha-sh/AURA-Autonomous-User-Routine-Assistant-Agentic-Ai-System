@@ -77,7 +77,7 @@ def is_token_expired(
 def get_user_google_credentials(
     db: Session,
     user_id: int,
-    *, commit: bool = True,
+    *, commit: bool = True, provider: str = "google",
 ) -> Credentials:
     """
     Load the user's Google integration.
@@ -89,6 +89,7 @@ def get_user_google_credentials(
     integration = get_google_integration(
         db=db,
         user_id=user_id,
+        **({"provider": provider} if provider != "google" else {}),
     )
 
     if integration is None:

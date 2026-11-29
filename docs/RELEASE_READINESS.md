@@ -109,3 +109,59 @@ API first external readiness across three starts: 5.229 s, 3.800 s, 3.782 s. Def
 ## Task 26.3D.2b backend compatibility closure
 
 **PASS for focused backend validation.** Owner-run standalone PowerShell preflight passed against disposable PostgreSQL 17.12 on port 15432, database `aura_bootstrap_test`, with pgvector installed and a non-superuser admin with `CREATEROLE`. Both targeted tests passed in 0.39s with zero failures or skips. The owner reported a clean `git diff --check` and removal of the temporary credential environment variable. The tests cover migration URL credential and TLS option preservation and PostgreSQL 17 runtime privileges on migrator-created objects. Hosted staging stays gated on an approved database route that supports `verify-full`. See the [test evidence](TEST_REPORT.md#task-263d2b-compatibility-validation) and [corrective manifest](RELEASE_MANIFEST.md#task-263d2b-corrective-release-manifest).
+
+## Task 32 development release
+
+**PARTIAL — local application functionality and dashboard journeys are validated; launcher boot remains unverified.** Frontend lint, TypeScript, production build, 3/3 focused Playwright journeys, PostgreSQL execution regression (64 passed, zero skips), SQLite compatibility (61 passed, three PostgreSQL-only skips), and real Docker sandbox check (1 passed) succeeded. The launcher syntax and Compose configuration passed, and its ownership guard correctly refused the occupied test port 15432 without modifying the existing container. A fresh launcher-owned database could not be started alongside that container, so startup health sequencing is documented but not claimed as runtime-validated. No production/hosted gates are part of this release. External Google writes remained disabled; mocked Calendar actions were exercised in the dashboard. No migrations or dependency lock changes.
+
+Use `docs/DEMO_GUIDE.md` for the local presentation and `docs/CAPABILITY_MATRIX.md` for the exact validation boundary. Verdict is limited to a locally demonstrable development release, not production readiness.
+
+## Task 32 launcher blocker closure
+
+**PASS — local development release startup and shutdown were verified end-to-end.** The launcher uses host port 15433 and its own Compose project/container/volume, leaving the verified test database at 15432 unchanged. It confirmed PostgreSQL/pgvector readiness (0.8.7), migrated to `f6b14d802c31`, then health-checked FastAPI, worker, Next.js and loopback Ollama (`qwen2.5:1.5b`). A live local-inference natural-language workflow completed four separately approved local steps; durable state showed completed, independent verification showed 4/4 verified, and the authenticated report download matched count 4 and average 5.0. Shutdown removed launcher service listeners and stopped only its labeled database container while retaining its volume; port 15432 and Ollama 11435 stayed available. Port 5433 was not accessed. See `docs/DEMO_GUIDE.md` and the final Task32 section in `docs/TEST_REPORT.md`.
+
+The local development release verdict is now **PASS**. This does not claim production readiness, live Google writes, sandbox availability without a pinned image, or unmeasured capacity characteristics.
+
+
+## Unified goal lifecycle integration - 2026-11-28
+
+**PASS for the goal-originated local execution flow.** Goal creation can enqueue planning once; the goal detail view recovers the linked workflow, displays persisted task state, and provides plan/action controls without a second objective entry. The real-browser journey used local Ollama and local tools: four planned actions completed and independently verified, four linked tasks synchronized, and the report preview showed count `4` and average `5.0`. Focused backend PostgreSQL tests passed **27/27**, including duplicate submission and future scheduling. Frontend lint, TypeScript and production build passed. Mixed human/tool and future schedule behavior have backend test evidence; there is no live Google-write evidence. The release remains a local development release, not a production-readiness claim.
+
+## Goal lifecycle focused follow-up - 2026-11-28
+
+**PARTIAL.** Two focused isolated-SQLite backend cases passed after correcting test-only timezone normalization. They confirm mixed human tasks stay pending and future actions remain queued until their due time. Neither the mixed scenario nor actual dispatch-at-due was validated through the frontend/worker in this run. PostgreSQL 15432 rejected the configured test credentials; existing records of the earlier 27 PostgreSQL tests and the successful live-Ollama CSV browser flow are unchanged. See `docs/TEST_REPORT.md` and exact manual prompts in `docs/DEMO_GUIDE.md`.
+## Live goal acceptance defect correction - 2026-11-28
+
+**PARTIAL â€” the reported input substitution and mixed/future execution defects are corrected and reproduced journeys pass locally.** Actual local-Ollama frontend acceptance passed for the original four-value dataset, a negative/decimal/repeated alternate dataset, mixed seven-day human/AI work, and a future-dated workflow that remained queued before due and verified four actions after due. A deterministic mismatch test now refuses to verify a dataset artifact that differs from canonical user inputs. Backend planning tests passed 27/27 before the last schedule-offset adjustment; the directly affected mixed/future tests passed 2/2 after it. Frontend lint, TypeScript and E2E-triggered production build passed.
+
+Remaining validation limit: PostgreSQL was not reachable with the existing `aura_test` password on disposable port 15432; tests and browser journeys used isolated SQLite. Mixed study planning required deterministic task preservation after the live local model requested clarification; this provenance is exposed and documented. No production, live Google writes, or arbitrary natural-language semantic verification is claimed. See `docs/GOAL_LIFECYCLE.md`, `docs/DEMO_GUIDE.md` and `docs/TEST_REPORT.md`.
+Schedule timezone follow-up: task API timestamps now preserve the owning schedule timezone, and the final browser test confirmed task starts exactly align with outbox due times before/after dispatch. The focused backend suite is now **28/28 passed** on SQLite; PostgreSQL remains unvalidated in this run because the existing 15432 credentials were rejected.
+Final validation also passed Next.js production build, lint, TypeScript and the 28-case focused backend suite on SQLite. The exact correction paths additionally include `backend/app/api/routes/tasks.py`; goal task titles and artifact cards were refined without changing the registered tool set. PostgreSQL remains the only environment validation gap for this correction because port 15432 authentication failed with the already-configured test credentials.
+## Consolidated reliability correction (2026-11-29)
+
+The observed stale goal-status projection was repaired in the execution worker and verified through the actual Create Goal browser journey. The same journey verified two distinct downloadable artifacts with sanitized filenames. Focused backend ownership/download test passed (1/1); frontend lint and TypeScript checks passed; the E2E-triggered production build passed. This is local development evidence only; PostgreSQL validation remains unavailable with current disposable test credentials.
+
+## Final product/UI follow-up (2026-11-29)
+
+Focused local evidence: real Ollama Create Goal approval-to-artifact journey passed; responsive/Axe checks passed for the public homepage and About at the documented viewports; focused artifact tenant/download test passed. Screenshots are in `docs/evidence/`. The AURA Glass design notes are in `docs/AURA_GLASS.md` and product/agent overview is available at `/about`.
+
+Release remains a **local development/academic demonstration**, not a production certification. PostgreSQL regression against disposable port 15432 was blocked by existing credential authentication; main port 5433 was not touched. Approval coverage is focused on a plan approval in the actual browser journey; the full set of approval kinds and all authenticated-route visual combinations remain unverified.
+
+### Authenticated workspace visual follow-up (2026-11-29)
+
+The actual authenticated workspace route sweep passed in Light (1/1) and Dark (1/1) on local E2E infrastructure with isolated SQLite, covering the 12 listed workspace route states at 1280/1024/820/390 px and checking for horizontal overflow. The dashboard intent journey passed (1/1). The desktop dashboardâ€™s repeated completion and today-task summaries were removed, and deadlines/schedule are now paired. Evidence screenshots are under `docs/evidence/workspace-home*-{light,dark}-{1440,390}.png`. Frontend lint and TypeScript checks pass. PostgreSQL remains unverified because the existing disposable test credentials are rejected; port 5433 was not accessed. Global approval lifecycle and broad visual accessibility remain partially validated, so this does not change the release to production-ready.
+
+### Planner fallback correction
+
+The final planning/workflow regression pass finished **43 passed, 3 skipped** on isolated SQLite. It uncovered and corrected title/description concatenation breaking deterministic fallback, plus inaccurate generic dataset clarification for non-dataset proposals. The workflow mechanics fixtures now supply explicit dataset values; missing data remains rejected. Three environment-specific tests were skipped (sandbox image and independent PostgreSQL session/worker requirements). This is not PostgreSQL validation. No main database access occurred.
+
+### Final acceptance continuation
+
+Dedicated PostgreSQL + pgvector on isolated loopback port 15434 validated the affected planning/orchestration tests (**45 passed, 1 sandbox-image skip**; planner module **31 passed**). The launcher-created test container was stopped and its volume retained. Real-Ollama browser journeys passed for two exact dataset-analysis outcomes, mixed human/AI study planning, five-day human-task completion after explicit approval, and future-due execution. Mocked provider approval/rejection and pause/resume/cancel journeys passed (**2 tests**). Lint, TypeScript, Python compile and `git diff --check` passed; the E2E runner performed a production build.
+
+The release remains **PARTIAL for final acceptance**: approval queue/recovery edge cases, live missing-input handling, semantic mismatch recovery and comprehensive accessibility checks remain unverified. This verdict reflects evidence scope, not a known failure of the validated scenarios. No access to port 5433 or live Google writes occurred.
+
+
+### Final closure checkpoint
+
+The missing-input blocker is closed for the dataset flow: a real local-Ollama browser journey clarified missing input, resumed the same goal after the user supplied values, surfaced the global approval UI, completed Manual approvals and verified/downloaded the report. Focused isolated PostgreSQL tests passed for same-goal retry/idempotency, approval-count tenancy, safe filename handling, fresh-process recovery, artifact drift detection, canonical-input mismatch rejection and bounded safe analysis fallback (4 passed in the final focused run). Full semantic recovery, the approval lifecycle matrix and the worker interruption matrix remain open; final acceptance remains **PARTIAL**, not PASS. The owned PG15434 container is stopped; its isolated volume is retained.

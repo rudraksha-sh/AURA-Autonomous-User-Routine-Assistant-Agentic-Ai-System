@@ -1,4 +1,5 @@
 """Supervised polling loop for explicitly confirmed outbox actions."""
+from concurrent.futures import ThreadPoolExecutor
 import json
 import logging
 import os
@@ -9,12 +10,13 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from math import isfinite
 
-from sqlalchemy import case, func, select
-from sqlalchemy.orm import Session
+from sqlalchemy import and_, case, func, or_, select
+from sqlalchemy.orm import Session, sessionmaker
 
-from app.agents.execution import adapters, outbox
+from app.agents.execution import adapters, outbox, registry
 from app.db.session import SessionLocal
 from app.models.external_action import ExternalAction
+from app.workflows.registry import advance_tool_runs, plan_queued_goal_lifecycles, reconcile_completed_goal_projections
 
 logger = logging.getLogger("aura.outbox.worker")
 _initial_stats = {
@@ -98,24 +100,49 @@ class ProbeServer(HTTPServer):
 def dispatch_ready(db: Session, limit: int = 10, *, max_seconds: float = 10) -> int:
     deadline = time.monotonic() + max(0.1, min(max_seconds, 30))
     outbox.recover_stale_leases(db)
-    if adapters.get_adapter(adapters.PROVIDER, adapters.OPERATION) is None:
-        return 0
+    plan_queued_goal_lifecycles(db, limit=1)
+    advance_tool_runs(db)
+    reconcile_completed_goal_projections(db)
+    capabilities = [and_(ExternalAction.provider == registry.PROVIDER,
+                         ExternalAction.operation.in_(tuple(registry.TOOLS)))]
+    if adapters.get_adapter(adapters.PROVIDER, adapters.OPERATION) is not None:
+        capabilities.append(and_(ExternalAction.provider == adapters.PROVIDER,
+                                 ExternalAction.operation == adapters.OPERATION))
     current = outbox.now()
-    ready = db.execute(select(ExternalAction.user_id, ExternalAction.id, ExternalAction.revision).where(
-        ExternalAction.provider == adapters.PROVIDER, ExternalAction.operation == adapters.OPERATION,
+    ready = db.execute(select(
+        ExternalAction.user_id, ExternalAction.id, ExternalAction.revision,
+        ExternalAction.payload["orchestration"]["step"].as_string(),
+    ).where(
+        or_(*capabilities),
         ExternalAction.state == "queued", ExternalAction.consent == "active",
         ExternalAction.due_at <= current, ExternalAction.expires_at > current,
     ).order_by(ExternalAction.due_at, ExternalAction.id).limit(max(1, min(limit, 20)))).all()
     db.rollback()  # Start a fresh transaction for each compare-and-swap claim.
-    processed = 0
-    for user_id, action_id, revision in ready:
+    def dispatch_one(session, item):
+        user_id, action_id, revision, _ = item
         if time.monotonic() >= deadline:
-            break
+            return 0
         try:
-            outbox.dispatch(db, outbox.owned(db, user_id, action_id), revision, retire_invalid=True)
-            processed += 1
+            outbox.dispatch(session, outbox.owned(session, user_id, action_id), revision, retire_invalid=True)
+            return 1
         except (LookupError, PermissionError, ValueError):
-            db.rollback()
+            session.rollback()
+            return 0
+
+    sequential = [item for item in ready if item[3] is None]
+    planned = [item for item in ready if item[3] is not None]
+    processed = sum(dispatch_one(db, item) for item in sequential)
+    if planned:
+        if db.get_bind().dialect.name == "postgresql":
+            factory = sessionmaker(bind=db.get_bind())
+            def dispatch_parallel(item):
+                with factory() as session:
+                    return dispatch_one(session, item)
+            with ThreadPoolExecutor(max_workers=4) as pool:
+                processed += sum(pool.map(dispatch_parallel, planned))
+        else:
+            processed += sum(dispatch_one(db, item) for item in planned)
+        advance_tool_runs(db)
     return processed
 
 

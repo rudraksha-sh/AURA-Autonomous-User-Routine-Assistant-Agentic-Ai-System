@@ -323,11 +323,13 @@ export function VoiceAssistant() {
       <button
         type="button"
         onClick={() => setOpen((current) => !current)}
+        aria-label={open ? "Close AURA assistant" : "Open AURA assistant"}
         aria-expanded={open}
         aria-controls="aura-voice-panel"
-        className="fixed bottom-4 right-4 z-40 inline-flex items-center gap-2 rounded-full bg-slate-900 px-4 py-3 text-sm font-semibold text-white shadow-lg transition hover:bg-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
+        className="fixed bottom-4 right-4 z-40 inline-flex items-center gap-2 rounded-full bg-slate-900 px-4 py-3 text-sm font-semibold text-white shadow-lg transition hover:bg-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 max-sm:size-11 max-sm:justify-center max-sm:p-0"
       >
-        <MessageCircle aria-hidden="true" className="size-5" />Assistant
+        <MessageCircle aria-hidden="true" className="size-5" />
+        <span className="max-sm:sr-only">Assistant</span>
       </button>
 
       {open && <section id="aura-voice-panel" aria-label="AURA voice and text assistant" className="fixed inset-x-3 bottom-20 z-50 flex max-h-[min(72vh,680px)] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl sm:inset-x-auto sm:right-4 sm:w-[min(28rem,calc(100vw-2rem))]">

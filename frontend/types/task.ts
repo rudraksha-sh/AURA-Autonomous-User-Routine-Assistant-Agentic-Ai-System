@@ -8,6 +8,7 @@ export type Task = {
   priority: string;
   estimated_minutes: number | null;
   deadline: string | null;
+  scheduled_at?: string | null;
   position: number;
   created_at: string;
   updated_at: string;

@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
+from zoneinfo import ZoneInfo
 
 from app.core.security import get_current_user_id
 from app.db.session import get_db
@@ -16,6 +17,7 @@ from app.schemas.task import (
     TaskUpdate,
 )
 from app.models.task_detail import TaskSubtask
+from app.models.planning import DailySchedule, ScheduleEntry
 from app.services.task_service import (
     bulk_task_action,
     create_task_subtask,
@@ -106,8 +108,22 @@ def list_goal_tasks(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Goal not found",
         )
-
-    return tasks
+    if not tasks:
+        return []
+    scheduled = db.execute(select(
+        ScheduleEntry.task_id, func.min(ScheduleEntry.start_at), DailySchedule.timezone_name,
+    ).join(DailySchedule, DailySchedule.id == ScheduleEntry.schedule_id).where(
+        DailySchedule.user_id == user_id,
+        ScheduleEntry.task_id.in_([task.id for task in tasks]),
+    ).group_by(ScheduleEntry.task_id, DailySchedule.timezone_name)).all()
+    schedule_by_task = {
+        task_id: (start_at.replace(tzinfo=ZoneInfo(timezone_name))
+                  if start_at.tzinfo is None else start_at)
+        for task_id, start_at, timezone_name in scheduled
+    }
+    return [TaskResponse.model_validate(task).model_copy(update={
+        "scheduled_at": schedule_by_task.get(task.id),
+    }) for task in tasks]
 
 
 @router.get(

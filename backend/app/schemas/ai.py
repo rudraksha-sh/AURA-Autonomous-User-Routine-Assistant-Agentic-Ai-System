@@ -37,7 +37,7 @@ class GoalPlan(BaseModel):
     description: str | None = Field(default=None, max_length=2000)
     priority: Literal["low", "medium", "high"] = "medium"
     tasks: list[PlannedTask] = Field(min_length=1, max_length=50)
-    generation_mode: Literal["openrouter", "rule_based"] = "rule_based"
+    generation_mode: Literal["openrouter", "ollama", "rule_based"] = "rule_based"
 
     @field_validator("title")
     @classmethod
@@ -56,7 +56,13 @@ class GoalPlan(BaseModel):
 
 
 class AIProviderStatus(BaseModel):
-    provider: Literal["openrouter", "deterministic"]
+    provider: Literal["openrouter", "ollama", "deterministic"]
     configured: bool
     fallback_available: bool = True
+    mode: Literal["ollama", "disabled", "deterministic"] | None = None
+    available: bool | None = None
+    local_models: list[str] | None = None
+    selected_model: str | None = None
+    fallback_active: bool | None = None
+    error_code: str | None = None
 

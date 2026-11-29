@@ -1,6 +1,22 @@
 from uuid import uuid4
+from types import SimpleNamespace
 
 from tests.workflows.test_goal_workflow import headers, start_plan
+
+
+def test_semantic_dataset_failure_can_use_only_reviewed_analysis_fallback():
+    from app.agents.replanning.agent import tool_recovery
+
+    step = SimpleNamespace(fallback=object())
+    action = SimpleNamespace(
+        receipt={"output": {"termination": "exited"}},
+        operation="sandbox.python", state="verified",
+    )
+    assert tool_recovery(step, action, 0, 1) == "stop"
+    assert tool_recovery(step, action, 0, 1, postcondition_changed=True) == "try_approved_alternative"
+    assert tool_recovery(step, action, 1, 1, postcondition_changed=True) == "stop"
+    action.operation = "document.generate"
+    assert tool_recovery(step, action, 0, 1, postcondition_changed=True) == "stop"
 
 
 def test_changed_goal_requires_new_approval_and_replanning_is_tenant_scoped(client):

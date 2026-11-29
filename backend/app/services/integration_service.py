@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -10,12 +10,13 @@ from app.models.integration import Integration
 def get_google_integration(
     db: Session,
     user_id: int,
+    *, provider: str = "google",
 ) -> Integration | None:
     return db.scalar(
         select(Integration).where(
             Integration.user_id == user_id,
-            Integration.provider == "google",
-        )
+            Integration.provider == provider,
+        ).execution_options(populate_existing=True)
     )
 
 
@@ -28,21 +29,24 @@ def upsert_google_integration(
     refresh_token: str | None,
     token_expiry: datetime | None,
     scopes: str | None,
+    provider: str = "google",
 ) -> Integration:
     integration = get_google_integration(
         db=db,
         user_id=user_id,
+        provider=provider,
     )
 
     if integration is None:
         integration = Integration(
             user_id=user_id,
-            provider="google",
+            provider=provider,
             provider_account_id=provider_account_id,
             access_token=protect_token(access_token),
             refresh_token=protect_token(refresh_token),
             token_expiry=token_expiry,
             scopes=scopes,
+            created_at=datetime.now(timezone.utc),
         )
 
         db.add(integration)

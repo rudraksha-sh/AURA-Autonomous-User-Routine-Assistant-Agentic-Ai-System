@@ -1,6 +1,16 @@
 import { expireAccessToken, getAccessToken, setAccessToken } from "@/services/auth-storage";
 
-export type AIProviderStatus = { provider: "openrouter" | "deterministic"; configured: boolean; fallback_available: boolean };
+export type AIProviderStatus = {
+  provider: "openrouter" | "ollama" | "deterministic";
+  configured: boolean;
+  fallback_available: boolean;
+  mode?: "ollama" | "disabled" | "deterministic";
+  available?: boolean;
+  local_models?: string[];
+  selected_model?: string;
+  fallback_active?: boolean;
+  error_code?: string;
+};
 export type AIPlanningPreference = { use_ai_planning: boolean };
 
 async function request<T>(url: string, init: RequestInit = {}): Promise<T> {

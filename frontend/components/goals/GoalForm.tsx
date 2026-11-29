@@ -10,6 +10,10 @@ type GoalFormProps = {
     description: string | null;
     priority: string;
     continue_without_asking: boolean;
+    idempotency_key: string;
+    execution_mode: "manual" | "semi_autonomous" | "bounded_autonomous";
+    tool_requirements: Record<string, unknown>;
+    schedule_at: string | null;
   }) => Promise<void>;
   isSubmitting: boolean;
 };
@@ -24,6 +28,20 @@ export function GoalForm({
   const [priority, setPriority] = React.useState("medium");
   const [continueWithoutAsking, setContinueWithoutAsking] =
     React.useState(false);
+  const [executionMode, setExecutionMode] = React.useState<"manual" | "semi_autonomous" | "bounded_autonomous">("manual");
+  const [requirementsText, setRequirementsText] = React.useState("{}");
+  const [scheduleAt, setScheduleAt] = React.useState("");
+  const idempotencyKey = React.useRef<string | null>(null);
+
+  React.useEffect(() => {
+    const intent = new URLSearchParams(window.location.search).get("intent");
+    if (!intent) return;
+    const frame = window.requestAnimationFrame(() => {
+      setDescription((current) => current || intent.slice(0, 4000));
+    });
+    window.history.replaceState(null, "", window.location.pathname);
+    return () => window.cancelAnimationFrame(frame);
+  }, []);
 
   async function handleSubmit(
     event: React.FormEvent<HTMLFormElement>
@@ -36,11 +54,24 @@ export function GoalForm({
     }
 
     try {
+      let toolRequirements: unknown = {};
+      if (continueWithoutAsking) {
+        try { toolRequirements = JSON.parse(requirementsText); }
+        catch { setTitleError("Execution inputs must be valid JSON."); return; }
+        if (!toolRequirements || typeof toolRequirements !== "object" || Array.isArray(toolRequirements)) {
+          setTitleError("Execution inputs must be a JSON object."); return;
+        }
+      }
+      idempotencyKey.current ??= crypto.randomUUID();
       await onSubmit({
         title: title.trim(),
         description: description.trim() || null,
         priority,
         continue_without_asking: continueWithoutAsking,
+        idempotency_key: idempotencyKey.current,
+        execution_mode: executionMode,
+        tool_requirements: toolRequirements as Record<string, unknown>,
+        schedule_at: scheduleAt ? new Date(scheduleAt).toISOString() : null,
       });
     } catch {
       // Keep entered values available if goal creation fails.
@@ -52,6 +83,10 @@ export function GoalForm({
     setDescription("");
     setPriority("medium");
     setContinueWithoutAsking(false);
+    setExecutionMode("manual");
+    setRequirementsText("{}");
+    setScheduleAt("");
+    idempotencyKey.current = null;
   }
 
   return (
@@ -76,6 +111,7 @@ export function GoalForm({
             id="goal-title"
             value={title}
             onChange={(event) => {
+              idempotencyKey.current = null;
               setTitle(event.target.value);
               if (event.target.value.trim()) setTitleError(null);
             }}
@@ -109,7 +145,7 @@ export function GoalForm({
           <textarea
             id="goal-description"
             value={description}
-            onChange={(event) => setDescription(event.target.value)}
+            onChange={(event) => { idempotencyKey.current = null; setDescription(event.target.value); }}
             placeholder="Describe what you want to accomplish..."
             rows={3}
             className="mt-2 w-full resize-none rounded-xl border border-slate-300 px-4 py-3 text-sm outline-none transition focus:border-slate-500 focus:ring-2 focus:ring-slate-200"
@@ -127,7 +163,7 @@ export function GoalForm({
           <select
             id="goal-priority"
             value={priority}
-            onChange={(event) => setPriority(event.target.value)}
+            onChange={(event) => { idempotencyKey.current = null; setPriority(event.target.value); }}
             className="mt-2 w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm outline-none focus:border-slate-500 focus:ring-2 focus:ring-slate-200 sm:w-48"
           >
             <option value="low">Low</option>
@@ -145,21 +181,38 @@ export function GoalForm({
               id="continue-without-asking"
               type="checkbox"
               checked={continueWithoutAsking}
-              onChange={(event) =>
-                setContinueWithoutAsking(event.target.checked)
-              }
+              onChange={(event) => { idempotencyKey.current = null; setContinueWithoutAsking(event.target.checked); }}
               className="mt-1 size-4 shrink-0 rounded border-slate-300 accent-slate-900"
             />
 
             <span>
               <span className="block text-sm font-semibold text-slate-900">
-                Create tasks and schedule this goal once
+                Automatically plan, schedule and execute this goal
               </span>
               <span className="mt-1 block text-sm leading-5 text-slate-600">
-                Automatically create tasks and attempt to schedule them when you submit this new goal.
+                AURA will divide your goal into tasks, generate a workflow, schedule activities and execute eligible actions according to your permissions.
               </span>
             </span>
           </label>
+          {continueWithoutAsking && <div className="mt-4 grid gap-4 border-t border-slate-200 pt-4">
+            <label className="grid gap-1 text-sm font-medium" htmlFor="goal-execution-mode">Execution mode
+              <select id="goal-execution-mode" value={executionMode} onChange={(event) => { idempotencyKey.current = null; setExecutionMode(event.target.value as typeof executionMode); }} className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm sm:max-w-md">
+                <option value="manual">Manual · approve each action</option>
+                <option value="semi_autonomous">Semi-autonomous · low-risk actions within a grant</option>
+                <option value="bounded_autonomous">Bounded autonomous · this approved plan and budget</option>
+              </select>
+            </label>
+            <label className="grid gap-1 text-sm font-medium" htmlFor="goal-schedule-at">Optional start time
+              <input id="goal-schedule-at" type="datetime-local" step="1" value={scheduleAt} onChange={(event) => { idempotencyKey.current = null; setScheduleAt(event.target.value); }} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm sm:max-w-md" />
+              <span className="text-xs font-normal text-slate-600">Future-dated actions remain queued until their scheduled time and still require authorization.</span>
+            </label>
+            <details>
+              <summary className="cursor-pointer text-sm font-medium">Structured inputs (JSON, optional)</summary>
+              <label className="mt-2 grid gap-1 text-sm font-normal" htmlFor="goal-tool-requirements">Provide values or source details required by registered tools
+                <textarea id="goal-tool-requirements" value={requirementsText} onChange={(event) => { idempotencyKey.current = null; setRequirementsText(event.target.value); setTitleError(null); }} spellCheck={false} className="min-h-24 rounded-xl border border-slate-300 px-3 py-2 font-mono text-sm" />
+              </label>
+            </details>
+          </div>}
         </div>
 
         <button

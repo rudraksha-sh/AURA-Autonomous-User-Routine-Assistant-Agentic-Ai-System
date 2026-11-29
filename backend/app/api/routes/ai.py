@@ -19,12 +19,12 @@ router = APIRouter(
 )
 
 
-@router.get("/status", response_model=AIProviderStatus)
+@router.get("/status", response_model=AIProviderStatus, response_model_exclude_none=True)
 def get_ai_status(
     user_id: int = Depends(get_current_user_id),
 ):
     # The dependency verifies the user's session; no provider credentials are returned.
-    return provider_status()
+    return provider_status(probe=True)
 
 
 @router.post(

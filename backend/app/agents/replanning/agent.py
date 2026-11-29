@@ -163,3 +163,21 @@ def detect_replan_signals(db: Session, row: WorkflowRun):
         "conflicting_task_ids": sorted(conflicts),
         "needs_review": bool(changed or missing or overdue or conflicts),
     }
+
+def tool_recovery(step, action, used_retries, max_retries, *, postcondition_changed=False):
+    """Select only a reviewed, non-effecting alternative after a definite failure."""
+    receipt = action.receipt or {}
+    observed_failure = (
+        receipt.get("output", {}).get("termination") in ("exited", "timeout", "output_limit")
+        or receipt.get("error") in ("FileNotFoundError", "PermissionError")
+    )
+    # A successful process receipt can still fail deterministic semantic
+    # verification. In that case the already-approved native analyzer is a
+    # safe alternative: it reads the same pinned dataset and has no external
+    # side effects. Other tool substitutions remain disallowed.
+    semantic_failure = postcondition_changed and action.state == "verified"
+    if (step.fallback and action.operation == "sandbox.python"
+            and (action.state == "failed" and observed_failure or semantic_failure)
+            and used_retries < max_retries):
+        return "try_approved_alternative"
+    return "stop"

@@ -2,15 +2,15 @@
 
 | Agent | Inputs and outputs | Boundary |
 | --- | --- | --- |
-| Supervisor | Typed intent to graph route and permission identifiers | Fixed, bounded paths |
-| Context | Authenticated tenant and goal ID to owned goal with `aura.goal` provenance | Graph context is local |
-| Planner | Owned goal and task count to validated estimates, deadlines and priorities | Rule-based in graph. Existing AI route retains OpenRouter. |
+| Supervisor | Typed intent to graph route, scope checks and permission identifiers | Fixed, bounded paths; model content cannot issue grants |
+| Context | Authenticated tenant and goal ID to owned goal plus bounded relevant retrieval | Retrieved content is untrusted input |
+| Planner | Owned goal and typed requirements to schedule estimates or validated registered-tool dependency plans | Optional loopback Ollama proposal; deterministic supported fallback; server-side schema/scope checks |
 | Scheduler | Proposal, working preferences and local reservations to schedule estimate | Capacity, deadlines, working hours and breaks |
-| Memory | Explicit planning preferences to inspect, correct, export and reset | No implicit fact extraction |
+| Memory | Explicit planning preferences plus sanitized execution feedback to inspect, correct, export and reset | No untrusted content becomes executable instruction or permission |
 | Simulation | Existing what-if input to baseline, scenario and assumptions | Deterministic and read-only |
-| Execution | Reviewed proposal or valid grant to local task creation | Allowlisted, tenant-bound operation |
-| Verification | Task IDs to owned task evidence | Can recheck after external edits to local data |
-| Replanning | Prior owned plan and current goal to comparison and overdue count | Explicit review required |
+| Execution | Reviewed graph/grant to durable, approved local or configured provider actions | Registered tools, tenant-bound arguments, budgets and outbox claims |
+| Verification | Task IDs or tool actions to owned observable evidence and artifact metadata | Distinguishes receipts from independent verification and unknown outcomes |
+| Replanning | Prior owned plan, verified checkpoints and failure class to bounded recovery proposal | Preserves verified work; expanded scope requires new authorization |
 | Intelligence | Schedule estimate to remaining minutes and feasibility flag | No predictive probabilities |
 
 Agent functions can be called independently. Graph nodes adapt outputs into typed state. Search server logs or use the audit endpoint with the run UUID to inspect agent names, outcomes and timestamps.

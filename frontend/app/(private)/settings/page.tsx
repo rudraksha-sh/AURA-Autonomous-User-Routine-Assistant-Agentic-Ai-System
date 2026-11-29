@@ -195,7 +195,10 @@ export default function SettingsPage() {
     let active = true;
     fetchAppearancePreferences().then((data) => {
       if (!active) return;
-      setAppearance(data); setSavedAppearance(data); setThemePreference(data.theme);
+      const localTheme = window.localStorage.getItem("aura_theme");
+      const theme = localTheme === "light" || localTheme === "dark" || localTheme === "system" ? localTheme : data.theme;
+      const resolved = { ...data, theme };
+      setAppearance(resolved); setSavedAppearance(resolved); setThemePreference(theme);
       document.documentElement.dataset.auraAccent = data.accent_color;
       document.documentElement.dataset.auraDensity = data.density;
       document.documentElement.dataset.auraFontSize = data.font_size;
@@ -429,7 +432,13 @@ export default function SettingsPage() {
               <span><span className="block text-sm font-semibold text-slate-800">Use AI planning</span><span className="mt-1 block text-sm text-slate-500">When disabled or unavailable, AURA uses its rule-based planner.</span></span>
               {aiLoading ? <span role="status" className="text-sm text-slate-500">Checking provider…</span> : <label className="inline-flex items-center gap-3 text-sm font-medium text-slate-700"><span>{useAIPlanning ? "On" : "Off"}</span><input type="checkbox" role="switch" aria-label="Use AI planning" checked={useAIPlanning} onChange={(event) => setUseAIPlanning(event.target.checked)} className="size-5 accent-blue-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2" /></label>}
             </div>
-            <div className="mt-4 rounded-xl bg-slate-50 p-4" role="status"><p className="text-sm font-semibold text-slate-800">AI provider: {aiLoading ? "Checking…" : aiStatus?.configured ? "Configured" : "Not configured"}</p><p className="mt-1 text-sm text-slate-600">{aiStatus?.configured ? "AURA can request AI generated plans when the setting is on." : "Rule-based planning remains available as a fallback."}</p></div>
+            <div className="mt-4 rounded-xl bg-slate-50 p-4" role="status">
+              <p className="text-sm font-semibold text-slate-800">AI provider: {aiLoading ? "Checking…" : aiStatus?.provider ?? "Unavailable"}</p>
+              {aiStatus?.selected_model && <p className="mt-1 text-sm text-slate-600">Model: {aiStatus.selected_model} · {aiStatus.available ? "available" : "unavailable"}</p>}
+              {aiStatus?.local_models && <p className="mt-1 break-words text-sm text-slate-600">Local models: {aiStatus.local_models.join(", ") || "none discovered"}</p>}
+              <p className="mt-1 text-sm text-slate-600">{aiStatus?.fallback_active ? "Deterministic fallback is active." : aiStatus?.configured ? "AURA can request AI-generated plans when enabled." : "Deterministic fallback remains available."}{aiStatus?.error_code ? ` Status: ${aiStatus.error_code}.` : ""}</p>
+              <p className="mt-1 text-xs text-slate-500">Provider and model are server-configured; credentials are never displayed here.</p>
+            </div>
           </Card>}
           {!loading && activeTab === "Data and account" && <>
             <Card>
@@ -443,7 +452,6 @@ export default function SettingsPage() {
               <div className="mt-5 grid gap-4 sm:grid-cols-[1fr_auto] sm:items-end"><TextField label={'Type DELETE to confirm'} value={deleteConfirmation} onChange={(event) => setDeleteConfirmation(event.target.value)} autoComplete="off" spellCheck={false} /><button type="button" disabled={busy || deleteConfirmation !== "DELETE"} onClick={() => void deleteAccount()} className="inline-flex items-center justify-center gap-2 rounded-lg bg-rose-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-rose-800 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-600 focus-visible:ring-offset-2"><Trash2 aria-hidden="true" className="size-4" />Delete account</button></div>
             </Card>
           </>}
-          {!loading && activeTab !== "Profile" && activeTab !== "Security" && <Card><h3 className="text-base font-semibold text-slate-900">{activeTab}</h3><p className="mt-1 text-sm text-slate-600">This section is being prepared.</p></Card>}
         </div>
         {dirty && <div className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 px-4 py-3 shadow-lg backdrop-blur sm:px-6"><div className="mx-auto flex max-w-4xl items-center justify-between gap-3"><p className="text-sm font-medium text-slate-700">You have unsaved changes.</p><button type="button" disabled={busy} onClick={() => { lastAction.current = saveAllChanges; void saveAllChanges(); }} className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"><Save aria-hidden="true" className="size-4" />Save changes</button></div></div>}
       </main>

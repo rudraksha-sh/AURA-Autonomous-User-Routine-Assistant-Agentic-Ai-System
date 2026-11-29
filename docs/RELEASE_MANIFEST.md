@@ -181,3 +181,13 @@ Candidate paths for a follow-up commit against `fe9ee1484f56d209c9ebaaee4cb47e06
 - `docs/TEST_REPORT.md` - modified
 
 Owner-run verification on disposable PostgreSQL 17.12 with pgvector and a non-superuser `CREATEROLE` admin reported **2 passed, 0 failed, 0 skipped in 0.39s** and a passing `git diff --check`. `render.yaml` and the unrelated root `test.py` deletion are outside this corrective manifest. [Test evidence](TEST_REPORT.md#task-263d2b-compatibility-validation)
+
+## Task 32 local development release delta
+
+Task 32 adds/updates the Windows local development launcher, a dedicated pgvector Compose service, execution dashboard pause/resume conflict recovery and final browser coverage, and project/demo/capability/release documentation. No new migration or package dependency was added. Focused checks: PostgreSQL execution/orchestration **64 passed, 0 skipped**; SQLite **61 passed, 3 PostgreSQL-only skipped**; real Docker sandbox **1 passed**; dashboard Playwright **3 passed**; frontend lint, TypeScript and production build passed; PowerShell syntax and Compose validation passed. Full launcher boot was blocked safely by an unrelated existing listener/container on port 15432; the launcher refused it and did not stop or change it. This delta does not change the historical manifest snapshot above; reconcile the final worktree before any future staging.
+
+Task 32 additions/updates: `.gitignore`, `README.md`, `backend/tests/workflows/test_local_tool_planning.py`, `deploy/compose.dev.yml`, `scripts/dev.ps1`, `frontend/components/workflows/ExecutionDashboard.tsx`, `frontend/e2e/execution-dashboard.spec.ts`, `docs/AGENT_CATALOG.md`, `docs/ARCHITECTURE.md`, `docs/CAPABILITY_MATRIX.md`, `docs/DEMO_GUIDE.md`, `docs/EXECUTION_DASHBOARD.md`, `docs/RELEASE_MANIFEST.md`, `docs/RELEASE_READINESS.md`, and `docs/TEST_REPORT.md`. No files were staged.
+
+## Task 32 launcher validation closure
+
+Task32 launcher changes: `scripts/dev.ps1`, `deploy/compose.dev.yml`, `README.md`, `docs/DEMO_GUIDE.md`, `docs/TEST_REPORT.md`, and `docs/RELEASE_READINESS.md`. Configurable launcher port and loopback Ollama URL were used. Full actual startup succeeded on disposable `aura_dev` host port 15433; Alembic head `f6b14d802c31`; pgvector 0.8.7; API/worker/frontend health passed; real Ollama model inference generated the plan; four local actions completed and were independently verified; authenticated artifact content check passed. Safe shutdown stopped owned process trees/container only; old test DB port15432 and Ollama remained available. The prior partial launcher verdict is superseded for the local development release only; production status remains blocked/out of scope.

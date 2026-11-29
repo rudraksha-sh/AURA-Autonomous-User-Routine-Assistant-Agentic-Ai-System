@@ -6,6 +6,9 @@ __pycache__/
 .coverage
 htmlcov/
 .aura-test-temp/
+.aura-dev-processes.json
+.aura-dev-logs/
+.aura-dev-workspace.sqlite3*
 .aura04-pg-*/
 .pytest-task*/
 .aura26check*/

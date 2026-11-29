@@ -220,8 +220,8 @@ function EmptyState({
   action?: React.ReactNode;
 }) {
   return (
-    <div className="flex min-h-52 flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/70 px-5 py-8 text-center">
-      <span className="flex size-12 items-center justify-center rounded-2xl bg-white text-blue-600 shadow-sm ring-1 ring-slate-200">
+    <div className="aura-glass-solid flex min-h-44 flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/70 px-5 py-6 text-center dark:bg-slate-950/55">
+      <span className="flex size-12 items-center justify-center rounded-2xl bg-white text-blue-600 shadow-sm ring-1 ring-slate-200 dark:bg-slate-900 dark:ring-white/10">
         <Icon aria-hidden="true" className="size-6" />
       </span>
       <h3 className="mt-4 text-sm font-semibold text-slate-900">{title}</h3>
@@ -271,6 +271,7 @@ export default function DashboardPage() {
   const [planningCapacity, setPlanningCapacity] = React.useState<number | null>(null);
   const [actionBusy, setActionBusy] = React.useState(false);
   const [actionError, setActionError] = React.useState<string | null>(null);
+  const [goalIntent, setGoalIntent] = React.useState("");
 
   const loadTodaySchedule = React.useCallback(async () => {
     setScheduleLoading(true);
@@ -394,11 +395,6 @@ export default function DashboardPage() {
     (goal) => goal.priority.toLowerCase() === "high"
   );
 
-  const completionRate =
-    goals.length > 0
-      ? Math.round((completedGoals.length / goals.length) * 100)
-      : 0;
-
   const upcomingGoals = [...activeGoals]
     .filter((goal) => goal.deadline && !isOverdue(goal))
     .sort(
@@ -411,8 +407,6 @@ export default function DashboardPage() {
     .filter((task) => task.status.toLowerCase() !== "completed" && task.deadline && new Date(task.deadline).getTime() >= new Date().setHours(0, 0, 0, 0))
     .sort((a, b) => new Date(a.deadline!).getTime() - new Date(b.deadline!).getTime())
     .slice(0, 4);
-  const pendingTaskCount = tasks.filter((task) => task.status.toLowerCase() !== "completed").length;
-  const completedTaskCount = tasks.length - pendingTaskCount;
   const todayStart = new Date();
   todayStart.setHours(0, 0, 0, 0);
   const overdueTasks = tasks.filter((task) => task.status.toLowerCase() !== "completed" && task.deadline && new Date(task.deadline).getTime() < todayStart.getTime());
@@ -433,22 +427,6 @@ export default function DashboardPage() {
   const openScheduleEntries = (todaySchedule?.entries ?? []).filter((entry) =>
     tasks.find((task) => task.id === entry.task_id)?.status.toLowerCase() !== "completed"
   );
-
-  async function toggleTask(task: Task) {
-    try {
-      const updated = await updateTask(task.id, {
-        status: task.status.toLowerCase() === "completed" ? "pending" : "completed",
-      });
-      setTasks((current) => current.map((item) => item.id === task.id ? updated : item));
-    } catch (err) {
-      if (err instanceof TaskApiError && err.status === 401) {
-        clearAccessToken();
-        router.replace("/login");
-        return;
-      }
-      setTasksError(err instanceof Error ? err.message : "Unable to update the task.");
-    }
-  }
 
   const suggestedTask = tasks
     .filter((task) => task.status.toLowerCase() !== "completed")
@@ -538,21 +516,9 @@ export default function DashboardPage() {
       <div className="min-w-0 flex-1">
         <Header userName={user.name} />
 
-        <main className="mx-auto w-full max-w-7xl space-y-8 px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+        <main className="mx-auto w-full max-w-[1600px] space-y-6 px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
           {/* Welcome */}
-          <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-blue-700 via-blue-600 to-indigo-600 p-6 text-white shadow-lg shadow-blue-900/10 sm:p-8 lg:p-10">
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute -right-12 -top-20 size-64 rounded-full border border-white/10"
-            />
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute -right-4 -top-12 size-48 rounded-full border border-white/10"
-            />
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute -bottom-28 right-32 size-64 rounded-full bg-white/5 blur-2xl"
-            />
+          <section className="relative overflow-hidden rounded-[28px] bg-gradient-to-br from-teal-950 via-teal-800 to-slate-900 p-6 text-white shadow-xl shadow-teal-950/10 sm:p-8 lg:p-10">
 
             <div className="relative flex flex-col justify-between gap-7 sm:flex-row sm:items-end">
               <div className="max-w-2xl">
@@ -586,12 +552,30 @@ export default function DashboardPage() {
             </div>
           </section>
 
-          {goals.length === 0 && !goalsLoading && !goalsError && (
-            <section className="flex flex-col items-start gap-4 rounded-2xl border border-blue-200 bg-blue-50/70 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6" aria-labelledby="first-goal-title">
-              <div><p className="text-xs font-semibold tracking-[0.16em] text-blue-700 uppercase">A fresh start</p><h2 id="first-goal-title" className="mt-1 text-lg font-bold text-slate-900">Make space for your first goal</h2><p className="mt-1 text-sm text-slate-600">AURA can help you turn one meaningful goal into clear next steps.</p></div>
-              <Link href="/goals" className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"><Plus aria-hidden="true" className="size-4" />Create your first goal</Link>
-            </section>
-          )}
+          <form
+            className="aura-glass grid gap-3 rounded-[22px] p-4 sm:grid-cols-[1fr_auto] sm:items-end sm:p-5"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const intent = goalIntent.trim();
+              if (intent) router.push(`/goals?intent=${encodeURIComponent(intent)}`);
+            }}
+          >
+            <label htmlFor="dashboard-goal-intent" className="min-w-0">
+              <span className="block text-sm font-semibold">What would you like to accomplish?</span>
+              <span className="mt-1 block text-xs text-slate-600 dark:text-slate-300">Start with an outcome. You can review the goal and its execution settings before submitting.</span>
+              <input
+                id="dashboard-goal-intent"
+                value={goalIntent}
+                onChange={(event) => setGoalIntent(event.target.value)}
+                placeholder="For example: Analyze my dataset and prepare a report"
+                maxLength={4000}
+                className="aura-focus mt-3 w-full rounded-xl border border-slate-900/10 bg-white/75 px-4 py-3 text-sm placeholder:text-slate-500 dark:border-white/10 dark:bg-slate-950/35 max-sm:w-[calc(100%-3.25rem)]"
+              />
+            </label>
+            <button type="submit" disabled={!goalIntent.trim()} className="aura-focus inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-teal-800 px-5 py-3 text-sm font-semibold text-white hover:bg-teal-900 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-teal-300 dark:text-slate-950 dark:hover:bg-teal-200">
+              Plan a goal <ArrowRight aria-hidden="true" className="size-4" />
+            </button>
+          </form>
 
           <section className="grid gap-6 lg:grid-cols-2" aria-label="Today overview and next action">
             <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
@@ -823,118 +807,6 @@ export default function DashboardPage() {
               </div>
             </section>
 
-            {/* Progress panel */}
-            <section id="progress" className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-              <SectionHeading
-                eyebrow="Keep moving"
-                title="Goal completion"
-                description="How many of your saved goals are complete."
-              />
-
-              {goalsLoading ? (
-                <div className="mt-6 h-44 animate-pulse rounded-xl bg-slate-100" />
-              ) : goalsError ? (
-                <p className="mt-6 rounded-xl bg-amber-50 p-4 text-sm leading-6 text-amber-800">
-                  Progress is unavailable until your goals load successfully.
-                </p>
-              ) : (
-                <>
-                  <div className="mt-7 flex items-center gap-5">
-                    <div
-                      className="relative flex size-28 shrink-0 items-center justify-center rounded-full"
-                      style={{
-                        background: `conic-gradient(#2563eb ${completionRate}%, #e2e8f0 ${completionRate}% 100%)`,
-                      }}
-                      role="img"
-                      aria-label={`${completionRate}% of goals completed`}
-                    >
-                      <div className="flex size-20 flex-col items-center justify-center rounded-full bg-white">
-                        <span className="text-2xl font-bold text-slate-900">
-                          {completionRate}%
-                        </span>
-                        <span className="text-[10px] font-medium text-slate-500">
-                          complete
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="min-w-0">
-                      <p className="text-sm font-semibold text-slate-900">
-                        {goals.length === 0
-                          ? "Your journey starts here"
-                          : completionRate === 100
-                            ? "All goals completed!"
-                            : "Keep up the momentum"}
-                      </p>
-                      <p className="mt-1 text-sm leading-5 text-slate-500">
-                        {completedGoals.length} of {goals.length} goals
-                        completed.
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="mt-7 space-y-4">
-                    <div>
-                      <div className="mb-2 flex items-center justify-between text-sm">
-                        <span className="text-slate-600">Active</span>
-                        <span className="font-semibold text-slate-900">
-                          {activeGoals.length}
-                        </span>
-                      </div>
-                      <div
-                        className="h-2 overflow-hidden rounded-full bg-slate-100"
-                        role="progressbar"
-                        aria-label="Active goals share"
-                        aria-valuemin={0}
-                        aria-valuemax={100}
-                        aria-valuenow={
-                          goals.length
-                            ? Math.round((activeGoals.length / goals.length) * 100)
-                            : 0
-                        }
-                      >
-                        <div
-                          className="h-full rounded-full bg-blue-500 transition-all"
-                          style={{
-                            width: `${goals.length ? (activeGoals.length / goals.length) * 100 : 0}%`,
-                          }}
-                        />
-                      </div>
-                    </div>
-
-                    <div>
-                      <div className="mb-2 flex items-center justify-between text-sm">
-                        <span className="text-slate-600">Completed</span>
-                        <span className="font-semibold text-slate-900">
-                          {completedGoals.length}
-                        </span>
-                      </div>
-                      <div
-                        className="h-2 overflow-hidden rounded-full bg-slate-100"
-                        role="progressbar"
-                        aria-label="Completed goals share"
-                        aria-valuemin={0}
-                        aria-valuemax={100}
-                        aria-valuenow={completionRate}
-                      >
-                        <div
-                          className="h-full rounded-full bg-emerald-500 transition-all"
-                          style={{ width: `${completionRate}%` }}
-                        />
-                      </div>
-                    </div>
-                  </div>
-                </>
-              )}
-
-              <Link
-                href="/goals"
-                className="mt-7 flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-700 transition hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700"
-              >
-                Manage goals
-                <ArrowRight aria-hidden="true" className="size-4" />
-              </Link>
-            </section>
           </div>
 
           {/* Schedule and attention */}
@@ -1029,25 +901,7 @@ export default function DashboardPage() {
               </div>
             </section>
 
-            <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-              <SectionHeading
-                eyebrow="Stay organized"
-                title="Today's routine"
-                description={tasksLoading ? "Loading task counts..." : tasksError ? "Task counts are unavailable." : `${pendingTaskCount} pending · ${completedTaskCount} completed · ${todaysTasks.length} due today.`}
-                action={
-                  <Link href="/tasks" aria-label="Manage tasks" className="flex size-10 items-center justify-center rounded-xl bg-violet-50 text-violet-600 hover:bg-violet-100">
-                    <ListTodo aria-hidden="true" className="size-5" />
-                  </Link>
-                }
-              />
-
-              <div className="mt-5">
-                {tasksLoading ? <div role="status" className="space-y-3"><span className="sr-only">Loading today&apos;s tasks...</span>{[1, 2].map((item) => <div key={item} className="h-16 animate-pulse rounded-xl bg-slate-100" />)}</div> : tasksError ? <div role="alert" className="rounded-xl bg-amber-50 p-4 text-sm text-amber-800"><p>{tasksError}</p><button type="button" onClick={loadTasks} className="mt-2 inline-flex items-center gap-2 font-semibold hover:underline"><RefreshCw aria-hidden="true" className="size-4"/>Retry</button></div> : todaysTasks.length === 0 ? <EmptyState icon={ListTodo} title="Nothing scheduled for today" description={tasks.length ? "Your saved tasks have no deadline today." : "Add tasks to your goals and set today's date to see them here."} action={<Link href="/tasks" className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700"><Plus aria-hidden="true" className="size-4" />Manage tasks</Link>} /> : <div className="space-y-2">{todaysTasks.slice(0, 5).map((task) => <div key={task.id} className="flex items-center gap-3 rounded-xl border border-slate-200 p-3"><button type="button" onClick={() => void toggleTask(task)} aria-label={`${task.status.toLowerCase() === "completed" ? "Mark incomplete" : "Complete"}: ${task.title}`} className="flex size-9 shrink-0 items-center justify-center rounded-lg text-blue-600 hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600">{task.status.toLowerCase() === "completed" ? <CheckCircle2 aria-hidden="true" className="size-5"/> : <span aria-hidden="true" className="size-4 rounded-full border-2 border-slate-300"/>}</button><div className="min-w-0 flex-1"><p className={`truncate text-sm font-semibold ${task.status.toLowerCase() === "completed" ? "text-slate-400 line-through" : "text-slate-900"}`}>{task.title}</p><p className="text-xs text-slate-500">{goals.find((goal) => goal.id === task.goal_id)?.title ?? "Goal"}</p></div></div>)}<Link href="/tasks" className="inline-flex items-center gap-1 pt-2 text-sm font-semibold text-blue-600 hover:text-blue-700">Manage tasks <ArrowRight aria-hidden="true" className="size-4"/></Link></div>}
-              </div>
-            </section>
-          </div>
-
-          <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+          <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
             <SectionHeading
               eyebrow="Daily plan"
               title="Today's schedule"
@@ -1058,10 +912,11 @@ export default function DashboardPage() {
               {scheduleLoading || tasksLoading ? <div role="status" className="space-y-3"><span className="sr-only">Loading today&apos;s schedule…</span><div className="h-14 animate-pulse rounded-xl bg-slate-100" /><div className="h-14 animate-pulse rounded-xl bg-slate-100" /></div> : scheduleError ? <div role="alert" className="rounded-xl bg-amber-50 p-4 text-sm text-amber-800"><p>{scheduleError}</p><button type="button" onClick={() => void loadTodaySchedule()} className="mt-2 inline-flex items-center gap-2 font-semibold hover:underline"><RefreshCw aria-hidden="true" className="size-4" />Retry</button></div> : !todaySchedule ? <EmptyState icon={CalendarClock} title="No approved schedule yet" description="Build and approve a daily plan to see your sessions here." action={<Link href="/planner/daily" className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700"><CalendarClock aria-hidden="true" className="size-4" />Build today&apos;s schedule</Link>} /> : openScheduleEntries.length === 0 ? <EmptyState icon={CheckCircle2} title="Your scheduled tasks are complete" description="There are no remaining task sessions in today&apos;s approved schedule." action={<Link href="/planner/daily" className="text-sm font-semibold text-blue-600 hover:text-blue-700">Review schedule</Link>} /> : <div className="space-y-2">{openScheduleEntries.slice(0, 5).map((entry) => <div key={entry.id} className="flex items-center gap-3 rounded-xl border border-slate-200 p-3"><span className="w-20 shrink-0 text-xs font-semibold text-blue-700">{formatScheduleTime(entry.start_at, todaySchedule.timezone_name)}</span><span className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-900">{entry.title}</span><span className="shrink-0 text-xs text-slate-500">{entry.duration_minutes} min</span></div>)}<Link href="/planner/daily" className="inline-flex items-center gap-1 pt-2 text-sm font-semibold text-blue-600 hover:text-blue-700">View full schedule <ArrowRight aria-hidden="true" className="size-4" /></Link></div>}
             </div>
           </section>
+          </div>
 
           {/* Attention and quick actions */}
-          <div className="grid gap-6 lg:grid-cols-3">
-            <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 lg:col-span-2">
+          <div className="grid gap-6">
+            <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
               <SectionHeading
                 eyebrow="Your next steps"
                 title="Focus for today"
@@ -1178,71 +1033,6 @@ export default function DashboardPage() {
               )}
             </section>
 
-            <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-              <SectionHeading
-                eyebrow="Quick access"
-                title="Shortcuts"
-                description="Get to your next action faster."
-              />
-
-              <div className="mt-5 space-y-3">
-                <Link
-                  href="/planner"
-                  className="group flex items-center gap-3 rounded-xl border border-slate-200 p-3 transition hover:border-blue-200 hover:bg-blue-50/50"
-                >
-                  <span className="flex size-10 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
-                    <Plus aria-hidden="true" className="size-5" />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-semibold text-slate-900">
-                      Plan with a goal
-                    </span>
-                    <span className="mt-1 block text-xs text-slate-500">
-                      Turn a goal into a task
-                    </span>
-                  </span>
-                  <ArrowRight
-                    aria-hidden="true"
-                    className="size-4 text-slate-400 transition group-hover:translate-x-0.5 group-hover:text-blue-600"
-                  />
-                </Link>
-
-                <Link
-                  href="/dashboard#progress"
-                  className="group flex items-center gap-3 rounded-xl border border-slate-200 p-3 transition hover:border-blue-200 hover:bg-blue-50/50"
-                >
-                  <span className="flex size-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
-                    <TrendingUp aria-hidden="true" className="size-5" />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-semibold text-slate-900">
-                      Review progress
-                    </span>
-                    <span className="mt-1 block text-xs text-slate-500">
-                      Check goal status
-                    </span>
-                  </span>
-                  <ArrowRight
-                    aria-hidden="true"
-                    className="size-4 text-slate-400 transition group-hover:translate-x-0.5 group-hover:text-blue-600"
-                  />
-                </Link>
-
-                <div className="rounded-xl bg-slate-50 p-4">
-                  <div className="flex items-center gap-2 text-slate-700">
-                    <Sparkles
-                      aria-hidden="true"
-                      className="size-4 text-blue-600"
-                    />
-                    <p className="text-sm font-semibold">AURA tip</p>
-                  </div>
-                  <p className="mt-2 text-sm leading-6 text-slate-500">
-                    Give each goal a clear title, a realistic deadline, and a
-                    priority to make your overview more useful.
-                  </p>
-                </div>
-              </div>
-            </section>
           </div>
 
           {/* Footer summary */}

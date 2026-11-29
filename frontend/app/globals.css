@@ -1,8 +1,17 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #f0f4f8;
+  --foreground: #14202e;
+  --aura-canvas-secondary: #e7edf5;
+  --aura-glass: rgba(255,255,255,.68);
+  --aura-glass-elevated: rgba(255,255,255,.9);
+  --aura-glass-border: rgba(255,255,255,.9);
+  --aura-structural-border: rgba(20,32,46,.1);
+  --aura-secondary-text: #526477;
+  --aura-accent: #007f85;
+  --aura-accent-secondary: #6366f1;
   --font-geist-sans: Arial, Helvetica, sans-serif;
   --font-geist-mono: "Courier New", monospace;
 }
@@ -15,10 +24,27 @@
 }
 
 body {
-  background: var(--background);
+  background: radial-gradient(ellipse at 10% 0%, rgba(94,234,212,.14), transparent 32rem),
+    radial-gradient(ellipse at 90% 10%, rgba(129,140,248,.12), transparent 35rem), var(--background);
   color: var(--foreground);
   font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
+  min-height: 100vh;
 }
+
+.aura-glass { background: var(--aura-glass); border: 1px solid var(--aura-glass-border); box-shadow: 0 18px 52px rgba(27,45,68,.08), inset 0 1px rgba(255,255,255,.66); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); }
+.aura-glass-elevated { background: var(--aura-glass-elevated); border: 1px solid var(--aura-glass-border); box-shadow: 0 22px 60px rgba(27,45,68,.12), inset 0 1px rgba(255,255,255,.76); backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px); }
+.aura-glass-solid { background: rgba(255,255,255,.94); border: 1px solid var(--aura-structural-border); box-shadow: 0 12px 36px rgba(27,45,68,.07); }
+.aura-focus { outline: none; }
+.aura-focus:focus-visible { outline: 3px solid color-mix(in srgb, var(--aura-accent) 72%, white); outline-offset: 3px; }
+.aura-bento-grid { display:grid; grid-template-columns:repeat(12,minmax(0,1fr)); gap:clamp(1rem,2vw,1.5rem); }
+.dark { --background:#0b1018; --foreground:#f1f5f9; --aura-canvas-secondary:#111b28; --aura-glass:rgba(24,35,48,.72); --aura-glass-elevated:rgba(30,43,58,.94); --aura-glass-border:rgba(255,255,255,.1); --aura-structural-border:rgba(255,255,255,.15); --aura-secondary-text:#a5b4c5; --aura-accent:#5eead4; --aura-accent-secondary:#818cf8; }
+.dark body { background:radial-gradient(ellipse at 10% 0%,rgba(20,184,166,.1),transparent 32rem),radial-gradient(ellipse at 90% 12%,rgba(99,102,241,.11),transparent 35rem),var(--background); color:var(--foreground); }
+.dark .aura-glass { box-shadow:0 18px 52px rgba(0,0,0,.24),inset 0 1px rgba(255,255,255,.06); }
+.dark .aura-glass-elevated { box-shadow:0 22px 60px rgba(0,0,0,.36),inset 0 1px rgba(255,255,255,.08); }
+.dark .aura-glass-solid { background:rgba(18,28,41,.97); border-color:var(--aura-structural-border); box-shadow:0 12px 36px rgba(0,0,0,.28); }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .aura-glass { background:rgba(255,255,255,.94); } .dark .aura-glass { background:rgba(24,35,48,.96); } }
+@media (max-width: 700px) { .aura-bento-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media (prefers-reduced-motion: reduce) { *,*::before,*::after { scroll-behavior:auto!important; animation-duration:.01ms!important; animation-iteration-count:1!important; transition-duration:.01ms!important; } }
 
 html.dark { color-scheme: dark; }
 html[data-aura-font-size="small"] { font-size: 14px; }
@@ -40,7 +66,7 @@ html[data-aura-accent="rose"] .border-blue-500 { border-color: #f43f5e; }
 html[data-aura-accent="amber"] .text-blue-600 { color: #d97706; }
 html[data-aura-accent="amber"] .bg-blue-600 { background-color: #d97706; }
 html[data-aura-accent="amber"] .border-blue-500 { border-color: #f59e0b; }
-.dark body { background: #0b1220; color: #e2e8f0; }
+.dark body { color: #e2e8f0; }
 .dark .bg-white { background-color: #111827; }
 .dark .bg-slate-50 { background-color: #0b1220; }
 .dark .bg-slate-100 { background-color: #1e293b; }
@@ -78,6 +104,12 @@ html[data-aura-accent="amber"] .border-blue-500 { border-color: #f59e0b; }
 .dark .hover\:text-slate-700:hover,.dark .hover\:text-slate-900:hover { color: #f1f5f9; }
 .dark .hover\:text-blue-600:hover,.dark .hover\:text-blue-700:hover,.dark .hover\:text-blue-800:hover { color: #bfdbfe; }
 .dark .hover\:text-rose-700:hover,.dark .hover\:text-red-600:hover { color: #fecaca; }
+
+/* Elevate existing white workspace panels into the shared AURA Glass language. */
+main :is(section,article).rounded-2xl.bg-white { background:var(--aura-glass-elevated); border-color:var(--aura-structural-border); box-shadow:0 14px 38px rgba(27,45,68,.07),inset 0 1px rgba(255,255,255,.6); backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px); }
+.dark main :is(section,article).rounded-2xl.bg-white { background:var(--aura-glass-elevated); border-color:var(--aura-structural-border); box-shadow:0 14px 38px rgba(0,0,0,.26),inset 0 1px rgba(255,255,255,.05); }
+.aura-glass :is(input,select,textarea) { border-radius:12px; }
+.aura-glass :is(button,a) { transition-duration:180ms; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

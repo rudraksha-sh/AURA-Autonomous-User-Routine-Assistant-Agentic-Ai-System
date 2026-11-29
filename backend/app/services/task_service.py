@@ -113,6 +113,15 @@ def update_task(
 
     if "status" in update_data and task.status != previous_status:
         _record_activity(db, task.id, "status_changed", {"from": previous_status, "to": task.status})
+        goal = db.get(Goal, task.goal_id)
+        if goal is not None and task.status == "completed":
+            remaining = db.scalar(select(Task.id).where(
+                Task.goal_id == goal.id, Task.id != task.id, Task.status != "completed",
+            ).limit(1))
+            if remaining is None:
+                goal.status = "completed"
+        elif goal is not None and goal.status == "completed":
+            goal.status = "active"
     elif changed_fields:
         _record_activity(db, task.id, "updated", {"fields": changed_fields})
     db.commit()
